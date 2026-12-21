@@ -1,5 +1,12 @@
 # Передача контекста Sol / Luna
 
+## Текущий блок — issue22 и аудит issue45
+
+Показ E1–E5 состоялся. [Отчёт вехи](MILESTONE_REPORT.md) содержит запись
+обсуждения. Руководитель принял объяснение oracle.
+Аудит №45 оформлен в [PR #59](https://github.com/SPStan/rag-graphrag-research/pull/59).
+Фиксация протокола — отдельный этап №46.
+
 **E1 status:** 6/6 indexes completed under the structural protocol; physical known tokens=32601955; cost_complete=False; unknown reserve61588 preserved. Final audit/verify completed; monitoring paused.
 
 ## Issue21 — один сигнал ошибки Dense
