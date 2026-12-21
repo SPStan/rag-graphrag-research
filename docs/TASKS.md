@@ -3,8 +3,9 @@
 ## Текущий блок — issue22 и аудит issue45
 
 Показ E1–E5 состоялся. [Отчёт вехи](MILESTONE_REPORT.md) содержит запись
-обсуждения. Для сдачи №22 остаются подтверждение объяснения oracle и фактические
-активные часы. Аудит №45 ведётся в отдельном PR, протокол №46 — отдельный этап.
+обсуждения. Руководитель принял объяснение oracle.
+Аудит №45 оформлен в [PR #59](https://github.com/SPStan/rag-graphrag-research/pull/59).
+Фиксация протокола — отдельный этап №46.
 
 **E1 status:** 6/6 indexes completed under the structural protocol; physical known tokens=32601955; cost_complete=False; unknown reserve61588 preserved. Final audit/verify completed; monitoring paused.
 
