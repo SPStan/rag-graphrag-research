@@ -1,14 +1,17 @@
 """Audit saved cascade inputs and shortlist questions on frozen indexes, offline."""
 
 import argparse
+import hashlib
 import json
 from collections import Counter
+from dataclasses import dataclass, field
 from pathlib import Path, PureWindowsPath
 import re
 import unicodedata
 
 from data.make_subsample import canonical_key, json_bytes, passage_id, supporting_keys
-from scripts import dense_error_signal, full_experiment, run_dense as dense
+from scripts import dense_error_signal, e2_evaluation, full_experiment, token_accounting
+from scripts import run_dense as dense
 from scripts.download_data import verify
 from scripts.e1_indexers import load_ready_e1
 from scripts.run_dense_target import digest
@@ -57,7 +60,13 @@ def select_candidates(dataset, questions, s500_ids, corpus, used_ids, used_texts
     used_texts = used_texts | {
         text_key(by_id[qid]["question"]) for qid in used_ids & by_id.keys()
     }
-    counts = Counter(source=len(questions), outside_s500=len(questions) - len(s500_ids))
+    counts = Counter(
+        source=len(questions),
+        outside_s500=len(questions) - len(s500_ids),
+        all_support_shared=0,
+        some_support_shared=0,
+        no_support_shared=0,
+    )
     covered = []
     for qid in sorted(by_id.keys() - used_ids):
         counts["after_history"] += 1
@@ -84,7 +93,14 @@ def select_candidates(dataset, questions, s500_ids, corpus, used_ids, used_texts
         selected.append(qid)
         seen.add(key)
         new_support.update(support)
-        counts["shares_support_id"] += bool(support & original_support)
+        shared = support & original_support
+        counts["shares_support_id"] += bool(shared)
+        if shared == support:
+            counts["all_support_shared"] += 1
+        elif shared:
+            counts["some_support_shared"] += 1
+        else:
+            counts["no_support_shared"] += 1
         counts["shares_support_title"] += any(
             titles[pid] in original_titles for pid in support
         )
@@ -93,34 +109,205 @@ def select_candidates(dataset, questions, s500_ids, corpus, used_ids, used_texts
     return selected, dict(counts)
 
 
+@dataclass
+class History:
+    planned: set = field(default_factory=set)
+    executed: set = field(default_factory=set)
+    diagnostic: set = field(default_factory=set)
+    texts: set = field(default_factory=set)
+    legacy_files: dict = field(default_factory=dict)
+    e2_files: dict = field(default_factory=dict)
+    e2_executed: set = field(default_factory=set)
+    gaps: Counter = field(default_factory=Counter)
+
+    def observe(self, row, diagnostic=False, nested=False):
+        qid = row["question_id"]
+        require(isinstance(qid, str) and bool(qid), "Invalid historical question ID")
+        if diagnostic:
+            self.diagnostic.add(qid)
+        else:
+            self.executed.add(qid)
+            if nested:
+                self.e2_executed.add(qid)
+        if isinstance(row.get("question"), str):
+            self.texts.add(text_key(row["question"]))
+
+
+def history_plans(roots):
+    plans = {}
+    for root in (*roots, ROOT):
+        for folder in (root / ".cache", root / "results/summary"):
+            for path in sorted(folder.glob("e2-*-plan.json")):
+                plan = dense.read_json(path)
+                if "datasets" in plan or "cases" in plan:
+                    plans[digest(plan)] = plan
+    return plans
+
+
+def add_e2_history(directory, dataset, plan_catalog, record, source):
+    manifest_path = directory / "manifest.json"
+    if not manifest_path.is_file():
+        record.gaps["missing_e2_manifest"] += 1
+        return
+    manifest = dense.read_json(manifest_path)
+    require(
+        manifest["status"] != "running" and not (directory / "running.lock").exists(),
+        "History requires a stopped E2 run",
+    )
+    plan_sha = manifest["plan_sha256"]
+    plan = plan_catalog.get(plan_sha)
+    results = manifest["results"]
+    diagnostic = isinstance(results, list)
+    if plan:
+        if diagnostic or "remaining_cases" in plan:
+            cases = plan["cases"] if diagnostic else plan["remaining_cases"]
+            record.planned.update(
+                c["question_id"] for c in cases if c["dataset"] == dataset
+            )
+        else:
+            record.planned.update(
+                plan["datasets"].get(dataset, {}).get("question_ids", [])
+            )
+    else:
+        record.gaps["missing_e2_plan"] += 1
+    record.e2_files[f"{source}/manifest.json"] = dense.sha256_file(manifest_path)
+    operation_ids = {}
+    if diagnostic:
+        for case in (plan or {}).get("cases", []):
+            if case["dataset"] != dataset:
+                continue
+            key = digest(
+                {
+                    "plan": plan_sha,
+                    "method": case["method"],
+                    "dataset": dataset,
+                    "qid": case["question_id"],
+                    "operation": "reader",
+                    "payload": case["payload"],
+                }
+            )
+            operation_ids[key] = case
+        planned_diagnostics = {
+            (c["method"], c["question_id"], c["payload_sha256"])
+            for c in (plan or {}).get("cases", [])
+            if c["dataset"] == dataset
+        }
+        for row in results:
+            if row["dataset"] == dataset:
+                require(
+                    plan is None
+                    or (row["method"], row["question_id"], row["payload_sha256"])
+                    in planned_diagnostics,
+                    "Diagnostic result differs from pinned plan",
+                )
+                record.observe(row, diagnostic=True)
+    else:
+        for key, sha in results.items():
+            require(re.fullmatch(r"[0-9a-f]{64}", key), "Invalid E2 checkpoint key")
+            path = directory / f"question-{key}.json"
+            if not path.is_file():
+                record.gaps["missing_e2_checkpoint"] += 1
+                continue
+            data = path.read_bytes()
+            require(
+                hashlib.sha256(data).hexdigest() == sha,
+                "Historical E2 checkpoint SHA mismatch",
+            )
+            row = json.loads(data)
+            require(
+                e2_evaluation.case_key(
+                    row["dataset"], row["method"], row["question_id"]
+                )
+                == key
+                and row.get("run_id") == manifest["run_id"],
+                "Historical E2 checkpoint identity mismatch",
+            )
+            if row["dataset"] != dataset:
+                continue
+            record.observe(row, nested=True)
+            for op in row.get("operations", []):
+                if not op.get("reused") and op.get("journal_object_id"):
+                    operation_ids[op["journal_object_id"]] = row
+
+    evaluation_path = directory / "evaluation.json"
+    if evaluation_path.is_file():
+        evaluation = dense.read_json(evaluation_path)
+        require(
+            evaluation["run_id"] == manifest["run_id"],
+            "Historical E2 evaluation run mismatch",
+        )
+        for row in evaluation["question_results"]:
+            if row["dataset"] != dataset:
+                continue
+            if row["status"] in {"completed", "attempted_failed", "failed"}:
+                record.observe(row, nested=True)
+            else:
+                require(
+                    row["status"].startswith("not_attempted"),
+                    "Unknown historical case status",
+                )
+        record.e2_files[f"{source}/evaluation.json"] = dense.sha256_file(
+            evaluation_path
+        )
+
+    reference = manifest.get("token_accounting")
+    if reference is None or not (directory / reference["journal_file"]).is_file():
+        record.gaps["missing_e2_journal"] += 1
+        return
+    verified = token_accounting.verified_reference(manifest, manifest_path)
+    journal = verified["path"]
+    if verified["status"] != "verified":
+        record.gaps["torn_e2_journal"] += 1
+    record.e2_files[f"{source}/{journal.name}"] = reference["journal_sha256"]
+    for row in token_accounting.read_records(journal):
+        if row["event"] != "started" or row.get("dataset") != dataset:
+            continue
+        case = operation_ids.get(row.get("object_id"))
+        if case is None:
+            record.gaps["unbound_e2_attempts"] += 1
+        else:
+            require(
+                row["method"] == case["method"], "Historical E2 attempt method mismatch"
+            )
+            record.observe(case, diagnostic=diagnostic, nested=True)
+
+
 def history(roots, dataset):
-    ids, texts, files = set(), set(), {}
-    # Legacy result streams and manifests use these dataset-specific filenames.
-    # Usage journals and reader payloads are outside this scan.
+    history_root_entries = []
+    for root in roots:
+        require(root.is_dir(), f"Missing or inaccessible history root: {root}")
+        raw = root / "results/raw"
+        require(raw.is_dir(), f"Missing or inaccessible history results/raw: {raw}")
+        # iterdir raises on access denial. An accessible empty directory is valid.
+        history_root_entries.append(sorted(raw.iterdir()))
+    plans = history_plans(roots)
+    record = History()
     pattern = re.compile(rf"^(dense|hipporag2?)-{dataset}-.+(?<!\.tokens)\.jsonl$")
-    for number, root in enumerate(roots):
-        for path in sorted((root / "results/raw").glob(f"*-{dataset}-*")):
+    for number, paths in enumerate(history_root_entries):
+        for path in paths:
+            if path.is_dir() and path.name.startswith("e2-"):
+                add_e2_history(path, dataset, plans, record, f"{number}/{path.name}")
+                continue
+            if f"-{dataset}-" not in path.name or not path.is_file():
+                continue
             if path.name.endswith(".manifest.json"):
                 obj = dense.read_json(path)
                 if obj.get("dataset") != dataset:
                     continue
-                ids.update(obj.get("expected_question_ids", []))
+                record.planned.update(obj.get("expected_question_ids", []))
             elif pattern.fullmatch(path.name):
                 with path.open(encoding="utf-8") as stream:
                     for line in stream:
                         if not line.strip():
                             continue
                         row = json.loads(line)
-                        if row.get("dataset") != dataset or "question_id" not in row:
-                            continue
-                        ids.add(row["question_id"])
-                        ids.update(row.get("planned_question_ids", []))
-                        if isinstance(row.get("question"), str):
-                            texts.add(text_key(row["question"]))
+                        if row.get("dataset") == dataset and "question_id" in row:
+                            record.observe(row)
+                            record.planned.update(row.get("planned_question_ids", []))
             else:
                 continue
-            files[f"{number}/{path.name}"] = dense.sha256_file(path)
-    return ids, texts, files
+            record.legacy_files[f"{number}/{path.name}"] = dense.sha256_file(path)
+    return record
 
 
 def operation_usage(row, operation):
@@ -360,15 +547,34 @@ def audit_dataset(dataset, args, locked, e3):
         split["signal_tuning_ids"],
         indexes,
     )
-    used_ids, used_texts, history_files = history(args.history_root, dataset)
+    saved_history = history(args.history_root, dataset)
     candidates, counts = select_candidates(
-        dataset, json.loads(raw_bytes), set(ordered), corpus, used_ids, used_texts
+        dataset,
+        json.loads(raw_bytes),
+        set(ordered),
+        corpus,
+        saved_history.executed | saved_history.diagnostic,
+        saved_history.texts,
     )
     audit.update(
         terminal_run_id=manifest["run_id"],
         filtering=counts,
-        legacy_files=len(history_files),
-        legacy_history_sha256=digest(history_files),
+        legacy_files=len(saved_history.legacy_files),
+        legacy_history_sha256=digest(saved_history.legacy_files),
+        history={
+            "planned": len(saved_history.planned),
+            "executed": len(saved_history.executed),
+            "planned_only": len(
+                saved_history.planned
+                - saved_history.executed
+                - saved_history.diagnostic
+            ),
+            "e2_executed": len(saved_history.e2_executed),
+            "diagnostic": len(saved_history.diagnostic),
+            "e2_files": len(saved_history.e2_files),
+            "e2_history_sha256": digest(saved_history.e2_files),
+            "gaps": dict(saved_history.gaps),
+        },
         evaluation_sha256=dense.sha256_file(output / "evaluation.json"),
         split_sha256=dense.sha256_file(split_path),
         corpus_sha256=dense.sha256_file(corpus_path),

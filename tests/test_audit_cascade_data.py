@@ -1,3 +1,4 @@
+import json
 from pathlib import PureWindowsPath
 
 import pytest
@@ -6,10 +7,13 @@ from data.make_subsample import normalize_corpus
 from scripts.audit_cascade_data import (
     audit_pairs,
     check_pin,
+    history,
     operation_usage,
     select_candidates,
 )
 from scripts.run_dense import sha256_file
+from scripts.e2_evaluation import case_key
+from scripts.run_dense_target import digest
 
 
 def test_candidates_deduplicate_and_require_full_passage_identity():
@@ -109,3 +113,104 @@ def test_e3_pin_rejects_changed_bytes(tmp_path):
     file.write_text("changed", encoding="utf-8")
     with pytest.raises(ValueError, match="SHA mismatch"):
         check_pin(file, pins)
+
+
+@pytest.mark.parametrize(
+    "make_root,error", [(False, "history root"), (True, "history results/raw")]
+)
+def test_missing_history_directories_fail(tmp_path, make_root, error):
+    root = tmp_path / "history"
+    if make_root:
+        root.mkdir()
+    with pytest.raises(ValueError, match=error):
+        history([root], "musique")
+
+
+def test_accessible_empty_history(tmp_path):
+    (tmp_path / "results/raw").mkdir(parents=True)
+    result = history([tmp_path], "musique")
+    assert result.planned == result.executed == result.diagnostic == set()
+    assert result.gaps == {}
+
+
+def test_nested_e2_distinguishes_plan_results_and_non_attempted(tmp_path):
+    run = tmp_path / "results/raw/e2-test"
+    run.mkdir(parents=True)
+    plans = tmp_path / ".cache"
+    plans.mkdir()
+    plan = {"datasets": {"musique": {"question_ids": ["used", "planned"]}}}
+
+    def write(path, obj):
+        path.write_text(json.dumps(obj), encoding="utf-8")
+
+    write(plans / "e2-test-plan.json", plan)
+    row = {
+        "dataset": "musique",
+        "method": "dense",
+        "question_id": "used",
+        "status": "completed",
+        "run_id": "run",
+    }
+    key = case_key("musique", "dense", "used")
+    result_path = run / f"question-{key}.json"
+    write(result_path, row)
+    write(
+        run / "manifest.json",
+        {
+            "run_id": "run",
+            "plan_sha256": digest(plan),
+            "status": "failed",
+            "results": {key: sha256_file(result_path)},
+        },
+    )
+    write(
+        run / "evaluation.json",
+        {
+            "run_id": "run",
+            "question_results": [
+                row,
+                {**row, "question_id": "planned", "status": "not_attempted"},
+            ],
+        },
+    )
+    result = history([tmp_path], "musique")
+    assert result.executed == result.e2_executed == {"used"}
+    assert result.planned - result.executed == {"planned"}
+    assert result.gaps == {"missing_e2_journal": 1}
+    result_path.write_text("{}", encoding="utf-8")
+    with pytest.raises(ValueError, match="checkpoint SHA mismatch"):
+        history([tmp_path], "musique")
+
+
+def test_support_overlap_categories_and_order():
+    corpus = list(
+        normalize_corpus([{"title": title, "text": title} for title in "abc"]).values()
+    )
+
+    def row(qid, support):
+        return {
+            "id": qid,
+            "question": qid,
+            "paragraphs": [
+                {"title": title, "paragraph_text": title, "is_supporting": True}
+                for title in support
+            ],
+        }
+
+    rows = [row("s500", "a"), row("full", "a"), row("some", "ab"), row("none", "bc")]
+    selection, counts = select_candidates(
+        "musique", rows, {"s500"}, corpus, set(), set()
+    )
+    assert selection == ["full", "none", "some"]
+    assert select_candidates("musique", rows[::-1], {"s500"}, corpus, set(), set()) == (
+        selection,
+        counts,
+    )
+    assert {
+        key: counts[key]
+        for key in ("all_support_shared", "some_support_shared", "no_support_shared")
+    } == {
+        "all_support_shared": 1,
+        "some_support_shared": 1,
+        "no_support_shared": 1,
+    }
