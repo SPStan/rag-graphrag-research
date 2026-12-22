@@ -1,11 +1,15 @@
 # Передача контекста Sol / Luna
 
-## Текущий блок — issue22 и аудит issue45
+## Текущий блок — протокол #46
 
-Показ E1–E5 состоялся. [Отчёт вехи](MILESTONE_REPORT.md) содержит запись
-обсуждения. Руководитель принял объяснение oracle.
-Аудит №45 оформлен в [PR #59](https://github.com/SPStan/rag-graphrag-research/pull/59).
-Фиксация протокола — отдельный этап №46.
+Веха #22 закрыта после показа и принятия oracle. [PR #44](https://github.com/SPStan/rag-graphrag-research/pull/44)
+содержит подтверждённый пересчёт и запись обсуждения. Дополненный аудит
+[PR #59](https://github.com/SPStan/rag-graphrag-research/pull/59) подтвердил
+600 пар настройки и 212 / 133 кандидата. [Протокол #46](ROUTER_PROTOCOL.md)
+готов к передаче Александру вместе с оценкой лимита. Согласование ожидается.
+Следующая реализация — №47 после решения по протоколу. Новых запросов нет.
+
+**E1 status:** 6/6 indexes completed under the structural protocol; physical known tokens=32601955; cost_complete=False; unknown reserve61588 preserved. Final audit/verify completed; monitoring paused.
 
 **E1 status:** 6/6 indexes completed under the structural protocol; physical known tokens=32601955; cost_complete=False; unknown reserve61588 preserved. Final audit/verify completed; monitoring paused.
 
