@@ -30,15 +30,20 @@ zero and negative F1 differences so the prediction can express when graph
 retrieval is unlikely to help.
 
 We first run a nested retrospective evaluation on 300 saved pairs each from
-MuSiQue and HotpotQA. We fit all three targets with the same Ridge model,
-features and folds to isolate the effect of the target. The logistic Dense-error
-router remains a separate baseline. We compare the policies with constant
-methods and with random routing at each policy's expected cost.
+MuSiQue and HotpotQA. Our primary comparison is between `C_Ridge`, which predicts the
+signed F1 gain, and `A_Ridge`, which predicts Dense's exact-match error. The two
+routers use the same training rows, features, folds, regularization grid, and threshold
+selection procedure. We tune regularization and the threshold separately for
+each target under the same cost cap. The primary effect is the paired difference
+in mean answer F1 between `C_Ridge` and `A_Ridge`. We include the passage-recall
+target as `B_Ridge` and keep `A_logit` as a separate baseline. We compare the
+policies with constant methods and random routing at each policy's expected cost.
 We ask whether the F1-gain router can retain at least 95% of the F1 achieved by
 HippoRAG 2 while using at most 60% of its LLM tokens on a ready index. We will
-also test the gain against the Dense-error router and equal-cost random
-selection. The results describe development data, with sensitivity checks for
-shared supporting passages. A later evaluation on new questions using the same
+also test whether the lower bounds of the paired 95% intervals reach one percentage
+point for both the difference from `A_Ridge` and the difference from random
+routing at `C_Ridge`'s cost. We report results on development data and check
+sensitivity to shared supporting passages. A later evaluation on new questions using the same
 indexes would require separate approval. The [protocol](ROUTER_PROTOCOL.md)
 defines positive, negative and incomplete outcomes before evaluation.
 

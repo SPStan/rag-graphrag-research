@@ -169,6 +169,6 @@ ID/signal/target private. E6 и экономия не измерялись. Refs
 сравнение целей на Ridge и проверку при 95/60 с фактической ценой каждого правила.
 Первый этап после принятия аудита — вложенная офлайн-ретроспектива на 300 + 300
 парах. Защищённая проверка и лимит ждут отдельного согласования.
-[Аудит #45](https://github.com/SPStan/rag-graphrag-research/blob/codex/cascade-data-audit/docs/CASCADE_DATA_AUDIT.md), [сравнение аналогов](related-work-comparison.md)
+[Аудит #45](https://github.com/SPStan/rag-graphrag-research/blob/5919cf28aa50fc216d12aee570f530cadafdfdb6/docs/CASCADE_DATA_AUDIT.md), [сравнение аналогов](related-work-comparison.md)
 и [начало препринта](ROUTING_PREPRINT.md) дают входы и обоснование. Версия для
 согласования с Александром. Запуски и реализация #47 остаются отдельными шагами.
