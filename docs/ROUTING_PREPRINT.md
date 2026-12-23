@@ -29,15 +29,18 @@ budget for hyperparameters, and fixed retrieval and reader settings. We keep
 zero and negative F1 differences so the prediction can express when graph
 retrieval is unlikely to help.
 
-The planned evaluation uses MuSiQue and HotpotQA with candidate questions
-whose supporting passages are present in the existing indexes. It compares the
-three routers with constant policies and a random policy at equal expected cost.
+We first run a nested retrospective evaluation on 300 saved pairs each from
+MuSiQue and HotpotQA. We fit all three targets with the same Ridge model,
+features and folds to isolate the effect of the target. The logistic Dense-error
+router remains a separate baseline. We compare the policies with constant
+methods and with random routing at each policy's expected cost.
 We ask whether the F1-gain router can retain at least 95% of the F1 achieved by
 HippoRAG 2 while using at most 60% of its LLM tokens on a ready index. We will
 also test the gain against the Dense-error router and equal-cost random
-selection. Earlier S500 results informed the design and will be reported as
-development results. The [protocol](ROUTER_PROTOCOL.md) defines positive,
-negative and incomplete outcomes before testing.
+selection. The results describe development data, with sensitivity checks for
+shared supporting passages. A later evaluation on new questions using the same
+indexes would require separate approval. The [protocol](ROUTER_PROTOCOL.md)
+defines positive, negative and incomplete outcomes before evaluation.
 
 ## 2 Related Work
 

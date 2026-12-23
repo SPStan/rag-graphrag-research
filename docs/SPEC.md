@@ -166,7 +166,9 @@ ID/signal/target private. E6 и экономия не измерялись. Refs
 ## Сравнение целей маршрутизации E6/E7 — issue46
 
 [Предлагаемый протокол](ROUTER_PROTOCOL.md) закрепляет роли наборов и три цели,
-порядок выбора, сравнение при 95/60, расчёт лимита и вариант без новых вызовов.
-[Аудит #45](https://github.com/SPStan/rag-graphrag-research/blob/b950d32d482e29dfea07cfb782c4f9d834d9b0e4/docs/CASCADE_DATA_AUDIT.md), [сравнение аналогов](related-work-comparison.md)
+сравнение целей на Ridge и проверку при 95/60 с фактической ценой каждого правила.
+Первый этап после принятия аудита — вложенная офлайн-ретроспектива на 300 + 300
+парах. Защищённая проверка и лимит ждут отдельного согласования.
+[Аудит #45](https://github.com/SPStan/rag-graphrag-research/blob/codex/cascade-data-audit/docs/CASCADE_DATA_AUDIT.md), [сравнение аналогов](related-work-comparison.md)
 и [начало препринта](ROUTING_PREPRINT.md) дают входы и обоснование. Версия для
 согласования с Александром. Запуски и реализация #47 остаются отдельными шагами.
