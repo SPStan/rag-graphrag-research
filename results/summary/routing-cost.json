@@ -1,0 +1,1316 @@
+{
+  "candidate_questions_used": 0,
+  "code_sha256_lf": "5369c53c96abb116960db9d29c8172727e1c3204b5d2ec25075a66503503ca45",
+  "datasets": {
+    "hotpotqa": {
+      "best_fixed_choice": "always_dense",
+      "equal_cost_status": {
+        "hash_cascade": "matched",
+        "hash_direct": "matched"
+      },
+      "index_build_costs": {
+        "dense": {
+          "bge": {
+            "complete": false,
+            "known": 776137,
+            "value": null
+          },
+          "llm": {
+            "complete": true,
+            "known": 0,
+            "value": 0
+          }
+        },
+        "hipporag2": {
+          "bge": {
+            "complete": false,
+            "known": 2856226,
+            "value": null
+          },
+          "llm": {
+            "complete": false,
+            "known": 7817801,
+            "value": null
+          }
+        }
+      },
+      "limit_llm_tokens_per_question": 2726.7980000000002,
+      "n": 300,
+      "policies": {
+        "always_dense": {
+          "amortized_tokens_per_question": {
+            "100": {
+              "bge": {
+                "complete": false,
+                "known": 7785.8099999999995,
+                "value": null
+              },
+              "llm": {
+                "complete": true,
+                "known": 1400.6166666666668,
+                "value": 1400.6166666666668
+              }
+            },
+            "1000": {
+              "bge": {
+                "complete": false,
+                "known": 800.5770000000001,
+                "value": null
+              },
+              "llm": {
+                "complete": true,
+                "known": 1400.6166666666668,
+                "value": 1400.6166666666668
+              }
+            },
+            "10000": {
+              "bge": {
+                "complete": false,
+                "known": 102.0537,
+                "value": null
+              },
+              "llm": {
+                "complete": true,
+                "known": 1400.6166666666668,
+                "value": 1400.6166666666668
+              }
+            },
+            "100000": {
+              "bge": {
+                "complete": false,
+                "known": 32.201370000000004,
+                "value": null
+              },
+              "llm": {
+                "complete": true,
+                "known": 1400.6166666666668,
+                "value": 1400.6166666666668
+              }
+            }
+          },
+          "budget_status": "within",
+          "em": 0.5866666666666667,
+          "f1": 0.7094879060913544,
+          "graph_share": 0.0,
+          "methods": [
+            "dense"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 24.44,
+              "value": 24.44
+            },
+            "llm": {
+              "complete": true,
+              "known": 1400.6166666666668,
+              "value": 1400.6166666666668
+            }
+          }
+        },
+        "always_hippo": {
+          "amortized_tokens_per_question": {
+            "100": {
+              "bge": {
+                "complete": false,
+                "known": 28586.7,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 82722.67333333332,
+                "value": null
+              }
+            },
+            "1000": {
+              "bge": {
+                "complete": false,
+                "known": 2880.666,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 12362.464333333333,
+                "value": null
+              }
+            },
+            "10000": {
+              "bge": {
+                "complete": false,
+                "known": 310.06260000000003,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 5326.443433333334,
+                "value": null
+              }
+            },
+            "100000": {
+              "bge": {
+                "complete": false,
+                "known": 53.00226000000001,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 4622.8413433333335,
+                "value": null
+              }
+            }
+          },
+          "budget_status": "over",
+          "em": 0.6766666666666666,
+          "f1": 0.7828321863321863,
+          "graph_share": 1.0,
+          "methods": [
+            "hipporag2"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 24.44,
+              "value": 24.44
+            },
+            "llm": {
+              "complete": true,
+              "known": 4544.663333333334,
+              "value": 4544.663333333334
+            }
+          }
+        },
+        "best_fixed": {
+          "amortized_tokens_per_question": {
+            "100": {
+              "bge": {
+                "complete": false,
+                "known": 7785.8099999999995,
+                "value": null
+              },
+              "llm": {
+                "complete": true,
+                "known": 1400.6166666666668,
+                "value": 1400.6166666666668
+              }
+            },
+            "1000": {
+              "bge": {
+                "complete": false,
+                "known": 800.5770000000001,
+                "value": null
+              },
+              "llm": {
+                "complete": true,
+                "known": 1400.6166666666668,
+                "value": 1400.6166666666668
+              }
+            },
+            "10000": {
+              "bge": {
+                "complete": false,
+                "known": 102.0537,
+                "value": null
+              },
+              "llm": {
+                "complete": true,
+                "known": 1400.6166666666668,
+                "value": 1400.6166666666668
+              }
+            },
+            "100000": {
+              "bge": {
+                "complete": false,
+                "known": 32.201370000000004,
+                "value": null
+              },
+              "llm": {
+                "complete": true,
+                "known": 1400.6166666666668,
+                "value": 1400.6166666666668
+              }
+            }
+          },
+          "budget_status": "within",
+          "em": 0.5866666666666667,
+          "f1": 0.7094879060913544,
+          "graph_share": 0.0,
+          "methods": [
+            "dense"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 24.44,
+              "value": 24.44
+            },
+            "llm": {
+              "complete": true,
+              "known": 1400.6166666666668,
+              "value": 1400.6166666666668
+            }
+          }
+        },
+        "hash_cascade": {
+          "amortized_tokens_per_question": {
+            "100": {
+              "bge": {
+                "complete": false,
+                "known": 36354.073333333334,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 80708.29999999999,
+                "value": null
+              }
+            },
+            "1000": {
+              "bge": {
+                "complete": false,
+                "known": 3662.8063333333334,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 10348.091,
+                "value": null
+              }
+            },
+            "10000": {
+              "bge": {
+                "complete": false,
+                "known": 393.67963333333336,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 3312.0701,
+                "value": null
+              }
+            },
+            "100000": {
+              "bge": {
+                "complete": false,
+                "known": 66.76696333333334,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 2608.46801,
+                "value": null
+              }
+            }
+          },
+          "budget_status": "within",
+          "em": 0.5933333333333334,
+          "f1": 0.7102286468320951,
+          "graph_share": 0.25,
+          "methods": [
+            "dense",
+            "hipporag2"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 30.443333333333335,
+              "value": 30.443333333333335
+            },
+            "llm": {
+              "complete": true,
+              "known": 2530.29,
+              "value": 2530.29
+            }
+          }
+        },
+        "hash_direct": {
+          "amortized_tokens_per_question": {
+            "100": {
+              "bge": {
+                "complete": false,
+                "known": 36348.07,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 80356.48,
+                "value": null
+              }
+            },
+            "1000": {
+              "bge": {
+                "complete": false,
+                "known": 3656.8030000000003,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 9996.271,
+                "value": null
+              }
+            },
+            "10000": {
+              "bge": {
+                "complete": false,
+                "known": 387.6763,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 2960.2501,
+                "value": null
+              }
+            },
+            "100000": {
+              "bge": {
+                "complete": false,
+                "known": 60.763630000000006,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 2256.6480100000003,
+                "value": null
+              }
+            }
+          },
+          "budget_status": "within",
+          "em": 0.5933333333333334,
+          "f1": 0.7102286468320951,
+          "graph_share": 0.25,
+          "methods": [
+            "dense",
+            "hipporag2"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 24.44,
+              "value": 24.44
+            },
+            "llm": {
+              "complete": true,
+              "known": 2178.4700000000003,
+              "value": 2178.4700000000003
+            }
+          }
+        },
+        "random_equal_cost_cascade": {
+          "amortized_tokens_per_question": {
+            "100": {
+              "bge": {
+                "complete": false,
+                "known": 36348.07,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 80708.29999999999,
+                "value": null
+              }
+            },
+            "1000": {
+              "bge": {
+                "complete": false,
+                "known": 3656.8030000000003,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 10348.091,
+                "value": null
+              }
+            },
+            "10000": {
+              "bge": {
+                "complete": false,
+                "known": 387.6763,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 3312.0701,
+                "value": null
+              }
+            },
+            "100000": {
+              "bge": {
+                "complete": false,
+                "known": 60.76363,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 2608.46801,
+                "value": null
+              }
+            }
+          },
+          "budget_status": "within",
+          "em": 0.6190041637776086,
+          "f1": 0.73584091109571,
+          "graph_share": 0.35930552345491046,
+          "methods": [
+            "dense",
+            "hipporag2"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 24.439999999999998,
+              "value": 24.439999999999998
+            },
+            "llm": {
+              "complete": true,
+              "known": 2530.29,
+              "value": 2530.29
+            }
+          }
+        },
+        "random_equal_cost_direct": {
+          "amortized_tokens_per_question": {
+            "100": {
+              "bge": {
+                "complete": false,
+                "known": 36348.07,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 80356.48,
+                "value": null
+              }
+            },
+            "1000": {
+              "bge": {
+                "complete": false,
+                "known": 3656.8030000000003,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 9996.271,
+                "value": null
+              }
+            },
+            "10000": {
+              "bge": {
+                "complete": false,
+                "known": 387.6763,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 2960.2501,
+                "value": null
+              }
+            },
+            "100000": {
+              "bge": {
+                "complete": false,
+                "known": 60.763630000000006,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 2256.6480100000003,
+                "value": null
+              }
+            }
+          },
+          "budget_status": "within",
+          "em": 0.6089331300567351,
+          "f1": 0.7276336586563922,
+          "graph_share": 0.24740514877853806,
+          "methods": [
+            "dense",
+            "hipporag2"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 24.44,
+              "value": 24.44
+            },
+            "llm": {
+              "complete": true,
+              "known": 2178.4700000000003,
+              "value": 2178.4700000000003
+            }
+          }
+        },
+        "random_equal_share": {
+          "amortized_tokens_per_question": {
+            "100": {
+              "bge": {
+                "complete": false,
+                "known": 36348.07,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 80364.63833333332,
+                "value": null
+              }
+            },
+            "1000": {
+              "bge": {
+                "complete": false,
+                "known": 3656.8030000000003,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 10004.429333333333,
+                "value": null
+              }
+            },
+            "10000": {
+              "bge": {
+                "complete": false,
+                "known": 387.6763,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 2968.4084333333335,
+                "value": null
+              }
+            },
+            "100000": {
+              "bge": {
+                "complete": false,
+                "known": 60.763630000000006,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 2264.8063433333336,
+                "value": null
+              }
+            }
+          },
+          "budget_status": "within",
+          "em": 0.6091666666666666,
+          "f1": 0.7278239761515624,
+          "graph_share": 0.25,
+          "methods": [
+            "dense",
+            "hipporag2"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 24.44,
+              "value": 24.44
+            },
+            "llm": {
+              "complete": true,
+              "known": 2186.6283333333336,
+              "value": 2186.6283333333336
+            }
+          }
+        }
+      }
+    },
+    "musique": {
+      "best_fixed_choice": "always_dense",
+      "equal_cost_status": {
+        "hash_cascade": "matched",
+        "hash_direct": "matched"
+      },
+      "index_build_costs": {
+        "dense": {
+          "bge": {
+            "complete": true,
+            "known": 684560,
+            "value": 684560
+          },
+          "llm": {
+            "complete": true,
+            "known": 0,
+            "value": 0
+          }
+        },
+        "hipporag2": {
+          "bge": {
+            "complete": false,
+            "known": 2721136,
+            "value": null
+          },
+          "llm": {
+            "complete": false,
+            "known": 7443878,
+            "value": null
+          }
+        }
+      },
+      "limit_llm_tokens_per_question": 2800.596,
+      "n": 300,
+      "policies": {
+        "always_dense": {
+          "amortized_tokens_per_question": {
+            "100": {
+              "bge": {
+                "complete": true,
+                "known": 6872.053333333333,
+                "value": 6872.053333333333
+              },
+              "llm": {
+                "complete": true,
+                "known": 1499.0200000000002,
+                "value": 1499.0200000000002
+              }
+            },
+            "1000": {
+              "bge": {
+                "complete": true,
+                "known": 711.0133333333334,
+                "value": 711.0133333333334
+              },
+              "llm": {
+                "complete": true,
+                "known": 1499.0200000000002,
+                "value": 1499.0200000000002
+              }
+            },
+            "10000": {
+              "bge": {
+                "complete": true,
+                "known": 94.90933333333334,
+                "value": 94.90933333333334
+              },
+              "llm": {
+                "complete": true,
+                "known": 1499.0200000000002,
+                "value": 1499.0200000000002
+              }
+            },
+            "100000": {
+              "bge": {
+                "complete": true,
+                "known": 33.29893333333334,
+                "value": 33.29893333333334
+              },
+              "llm": {
+                "complete": true,
+                "known": 1499.0200000000002,
+                "value": 1499.0200000000002
+              }
+            }
+          },
+          "budget_status": "within",
+          "em": 0.3233333333333333,
+          "f1": 0.43015014615014613,
+          "graph_share": 0.0,
+          "methods": [
+            "dense"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 26.453333333333337,
+              "value": 26.453333333333337
+            },
+            "llm": {
+              "complete": true,
+              "known": 1499.0200000000002,
+              "value": 1499.0200000000002
+            }
+          }
+        },
+        "always_hippo": {
+          "amortized_tokens_per_question": {
+            "100": {
+              "bge": {
+                "complete": false,
+                "known": 27237.813333333335,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 79106.44,
+                "value": null
+              }
+            },
+            "1000": {
+              "bge": {
+                "complete": false,
+                "known": 2747.5893333333333,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 12111.538,
+                "value": null
+              }
+            },
+            "10000": {
+              "bge": {
+                "complete": false,
+                "known": 298.56693333333334,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 5412.0478,
+                "value": null
+              }
+            },
+            "100000": {
+              "bge": {
+                "complete": false,
+                "known": 53.66469333333334,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 4742.09878,
+                "value": null
+              }
+            }
+          },
+          "budget_status": "over",
+          "em": 0.42333333333333334,
+          "f1": 0.5289126433733112,
+          "graph_share": 1.0,
+          "methods": [
+            "hipporag2"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 26.453333333333337,
+              "value": 26.453333333333337
+            },
+            "llm": {
+              "complete": true,
+              "known": 4667.66,
+              "value": 4667.66
+            }
+          }
+        },
+        "best_fixed": {
+          "amortized_tokens_per_question": {
+            "100": {
+              "bge": {
+                "complete": true,
+                "known": 6872.053333333333,
+                "value": 6872.053333333333
+              },
+              "llm": {
+                "complete": true,
+                "known": 1499.0200000000002,
+                "value": 1499.0200000000002
+              }
+            },
+            "1000": {
+              "bge": {
+                "complete": true,
+                "known": 711.0133333333334,
+                "value": 711.0133333333334
+              },
+              "llm": {
+                "complete": true,
+                "known": 1499.0200000000002,
+                "value": 1499.0200000000002
+              }
+            },
+            "10000": {
+              "bge": {
+                "complete": true,
+                "known": 94.90933333333334,
+                "value": 94.90933333333334
+              },
+              "llm": {
+                "complete": true,
+                "known": 1499.0200000000002,
+                "value": 1499.0200000000002
+              }
+            },
+            "100000": {
+              "bge": {
+                "complete": true,
+                "known": 33.29893333333334,
+                "value": 33.29893333333334
+              },
+              "llm": {
+                "complete": true,
+                "known": 1499.0200000000002,
+                "value": 1499.0200000000002
+              }
+            }
+          },
+          "budget_status": "within",
+          "em": 0.3233333333333333,
+          "f1": 0.43015014615014613,
+          "graph_share": 0.0,
+          "methods": [
+            "dense"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 26.453333333333337,
+              "value": 26.453333333333337
+            },
+            "llm": {
+              "complete": true,
+              "known": 1499.0200000000002,
+              "value": 1499.0200000000002
+            }
+          }
+        },
+        "hash_cascade": {
+          "amortized_tokens_per_question": {
+            "100": {
+              "bge": {
+                "complete": false,
+                "known": 34089.72666666667,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 77105.79333333333,
+                "value": null
+              }
+            },
+            "1000": {
+              "bge": {
+                "complete": false,
+                "known": 3438.462666666667,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 10110.891333333333,
+                "value": null
+              }
+            },
+            "10000": {
+              "bge": {
+                "complete": false,
+                "known": 373.3362666666667,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 3411.4011333333333,
+                "value": null
+              }
+            },
+            "100000": {
+              "bge": {
+                "complete": false,
+                "known": 66.82362666666667,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 2741.4521133333333,
+                "value": null
+              }
+            }
+          },
+          "budget_status": "within",
+          "em": 0.3433333333333333,
+          "f1": 0.4539510584994456,
+          "graph_share": 0.25,
+          "methods": [
+            "dense",
+            "hipporag2"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 32.766666666666666,
+              "value": 32.766666666666666
+            },
+            "llm": {
+              "complete": true,
+              "known": 2667.0133333333333,
+              "value": 2667.0133333333333
+            }
+          }
+        },
+        "hash_direct": {
+          "amortized_tokens_per_question": {
+            "100": {
+              "bge": {
+                "complete": false,
+                "known": 34083.41333333333,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 76735.49333333333,
+                "value": null
+              }
+            },
+            "1000": {
+              "bge": {
+                "complete": false,
+                "known": 3432.1493333333333,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 9740.591333333334,
+                "value": null
+              }
+            },
+            "10000": {
+              "bge": {
+                "complete": false,
+                "known": 367.02293333333336,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 3041.1011333333336,
+                "value": null
+              }
+            },
+            "100000": {
+              "bge": {
+                "complete": false,
+                "known": 60.51029333333334,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 2371.1521133333335,
+                "value": null
+              }
+            }
+          },
+          "budget_status": "within",
+          "em": 0.3433333333333333,
+          "f1": 0.4539510584994456,
+          "graph_share": 0.25,
+          "methods": [
+            "dense",
+            "hipporag2"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 26.453333333333337,
+              "value": 26.453333333333337
+            },
+            "llm": {
+              "complete": true,
+              "known": 2296.7133333333336,
+              "value": 2296.7133333333336
+            }
+          }
+        },
+        "random_equal_cost_cascade": {
+          "amortized_tokens_per_question": {
+            "100": {
+              "bge": {
+                "complete": false,
+                "known": 34083.41333333333,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 77105.79333333333,
+                "value": null
+              }
+            },
+            "1000": {
+              "bge": {
+                "complete": false,
+                "known": 3432.1493333333333,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 10110.891333333333,
+                "value": null
+              }
+            },
+            "10000": {
+              "bge": {
+                "complete": false,
+                "known": 367.02293333333336,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 3411.4011333333333,
+                "value": null
+              }
+            },
+            "100000": {
+              "bge": {
+                "complete": false,
+                "known": 60.51029333333334,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 2741.4521133333333,
+                "value": null
+              }
+            }
+          },
+          "budget_status": "within",
+          "em": 0.36019436309163133,
+          "f1": 0.4665550196416152,
+          "graph_share": 0.36861029758297986,
+          "methods": [
+            "dense",
+            "hipporag2"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 26.453333333333337,
+              "value": 26.453333333333337
+            },
+            "llm": {
+              "complete": true,
+              "known": 2667.0133333333333,
+              "value": 2667.0133333333333
+            }
+          }
+        },
+        "random_equal_cost_direct": {
+          "amortized_tokens_per_question": {
+            "100": {
+              "bge": {
+                "complete": false,
+                "known": 34083.41333333333,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 76735.49333333333,
+                "value": null
+              }
+            },
+            "1000": {
+              "bge": {
+                "complete": false,
+                "known": 3432.1493333333333,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 9740.591333333334,
+                "value": null
+              }
+            },
+            "10000": {
+              "bge": {
+                "complete": false,
+                "known": 367.02293333333336,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 3041.101133333334,
+                "value": null
+              }
+            },
+            "100000": {
+              "bge": {
+                "complete": false,
+                "known": 60.510293333333344,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 2371.152113333334,
+                "value": null
+              }
+            }
+          },
+          "budget_status": "within",
+          "em": 0.3485079613546085,
+          "f1": 0.4550132374506002,
+          "graph_share": 0.2517462802127517,
+          "methods": [
+            "dense",
+            "hipporag2"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 26.45333333333334,
+              "value": 26.45333333333334
+            },
+            "llm": {
+              "complete": true,
+              "known": 2296.713333333334,
+              "value": 2296.713333333334
+            }
+          }
+        },
+        "random_equal_share": {
+          "amortized_tokens_per_question": {
+            "100": {
+              "bge": {
+                "complete": false,
+                "known": 34083.41333333333,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 76729.95999999999,
+                "value": null
+              }
+            },
+            "1000": {
+              "bge": {
+                "complete": false,
+                "known": 3432.1493333333333,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 9735.058,
+                "value": null
+              }
+            },
+            "10000": {
+              "bge": {
+                "complete": false,
+                "known": 367.02293333333336,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 3035.5678000000003,
+                "value": null
+              }
+            },
+            "100000": {
+              "bge": {
+                "complete": false,
+                "known": 60.51029333333334,
+                "value": null
+              },
+              "llm": {
+                "complete": false,
+                "known": 2365.6187800000002,
+                "value": null
+              }
+            }
+          },
+          "budget_status": "within",
+          "em": 0.34833333333333333,
+          "f1": 0.4548407704559374,
+          "graph_share": 0.25,
+          "methods": [
+            "dense",
+            "hipporag2"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 26.453333333333337,
+              "value": 26.453333333333337
+            },
+            "llm": {
+              "complete": true,
+              "known": 2291.1800000000003,
+              "value": 2291.1800000000003
+            }
+          }
+        }
+      }
+    }
+  },
+  "inputs": {
+    "audit_commit": "5919cf28aa50fc216d12aee570f530cadafdfdb6",
+    "datasets": {
+      "hotpotqa": {
+        "branch_totals": {
+          "dense": {
+            "bge": {
+              "complete": true,
+              "known": 7332.0,
+              "value": 7332.0
+            },
+            "llm": {
+              "complete": true,
+              "known": 420185.0,
+              "value": 420185.0
+            }
+          },
+          "hipporag2": {
+            "bge": {
+              "complete": true,
+              "known": 7332.0,
+              "value": 7332.0
+            },
+            "llm": {
+              "complete": true,
+              "known": 1363399.0,
+              "value": 1363399.0
+            }
+          }
+        },
+        "evaluation_sha256": "a129ac2951c7c177c6548e4de17ab3a9dffa6b82048e6f1602b1a24096f578a4",
+        "index_run_ids": {
+          "dense": [
+            "f93e2e87-e6e8-4a3a-a2c0-2b88e1bf3319"
+          ],
+          "hipporag2": [
+            "822bed2d-86f1-4583-85f9-c61620952f04"
+          ]
+        },
+        "run_id": "9e7efc49-895c-42d6-a2d3-5676e2071b6b",
+        "split_sha256": "197d0b06a78a799869538b012c3e01da7fb46b9d8c04815d1f5dd68fc7ffcb56"
+      },
+      "musique": {
+        "branch_totals": {
+          "dense": {
+            "bge": {
+              "complete": true,
+              "known": 7936.0,
+              "value": 7936.0
+            },
+            "llm": {
+              "complete": true,
+              "known": 449706.0,
+              "value": 449706.0
+            }
+          },
+          "hipporag2": {
+            "bge": {
+              "complete": true,
+              "known": 7936.0,
+              "value": 7936.0
+            },
+            "llm": {
+              "complete": true,
+              "known": 1400298.0,
+              "value": 1400298.0
+            }
+          }
+        },
+        "evaluation_sha256": "d1a2717f145cc55f8593cc5162466e833e24efc6833fa69f2c0507a83f38f67c",
+        "index_run_ids": {
+          "dense": [
+            "72cc4f85-7656-44a2-87c0-bbb3df5df81c"
+          ],
+          "hipporag2": [
+            "1c12c3c8-3870-453b-813d-ba84498940a2"
+          ]
+        },
+        "run_id": "ba393849-c977-4c8f-97d7-303fc12955c8",
+        "split_sha256": "4a89a6215282ce8c51a6704b6153f9df404c0ae645286d88eab5f531fb65d64b"
+      }
+    },
+    "e3_sha256": "e3e3db15ef35c1cff6fec958decbee1318d54cc3d9f22f01b5b5a705d3b1903a",
+    "e4_sha256": "3c09a7a54027918c850d4d3313caae1fa177fb76aed27fa99bf6193688d92d0a",
+    "protocol_commit": "fd1fd102c7d8a9205968bbe0d624a21508963d2b"
+  },
+  "model_requests": 0,
+  "offline_run_id": "5353910de33ffda40fdd3132b52638d2d9b451ae58aa9112d168309992c90234",
+  "status": "preliminary_pending_protocol_approval",
+  "version": "routing-cost-v1"
+}
