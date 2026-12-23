@@ -375,6 +375,7 @@ def history(roots, dataset):
     plans = history_plans(roots)
     record = History()
     pattern = re.compile(rf"^(dense|hipporag2?)-{dataset}-.+(?<!\.tokens)\.jsonl$")
+    journals = re.compile(rf"^(dense|hipporag2?)-{dataset}-.+\.tokens\.jsonl$")
     for number, paths in enumerate(history_root_entries):
         for path in paths:
             if path.is_dir() and path.name.startswith("e2-"):
@@ -399,6 +400,16 @@ def history(roots, dataset):
             else:
                 continue
             record.legacy_files[f"{number}/{path.name}"] = dense.sha256_file(path)
+        # A crash can leave a journal before the manifest records its hash.
+        # Detect it without reading or trusting potentially live journal rows.
+        for path in paths:
+            if (
+                journals.fullmatch(path.name)
+                and f"{number}/{path.name}" not in record.legacy_files
+                and path.is_file()
+                and path.stat().st_size
+            ):
+                record.gaps["unreferenced_legacy_journals"] += 1
     return record
 
 

@@ -415,3 +415,49 @@ def test_concrete_e2_journal_rejects_mismatched_method(tmp_path):
     )
     with pytest.raises(ValueError, match="attempt scope or operation mismatch"):
         history([tmp_path], "musique")
+
+
+def test_legacy_nonempty_unreferenced_journal_blocks_history_admission(tmp_path):
+    raw = tmp_path / "results/raw"
+    raw.mkdir(parents=True)
+    journal = Journal(
+        raw / "dense-musique-active.tokens.jsonl",
+        run_id="run",
+        dataset="musique",
+        method="dense",
+    )
+    path = raw / "dense-musique-active.manifest.json"
+    manifest = {
+        "run_id": "run",
+        "dataset": "musique",
+        "mode": "target-functionality-smoke",
+        "status": "starting",
+        "expected_question_ids": ["used", "untouched"],
+    }
+    write_json(path, manifest)
+    (raw / "dense-musique-active.jsonl").touch()
+    (raw / "dense-musique-empty.tokens.jsonl").touch()
+    assert not history([tmp_path], "musique").gaps
+
+    attempt = journal.start(
+        phase="retrieval",
+        operation="retrieval_embedding",
+        provider="local_ollama",
+        model="fixture",
+        kind="embedding",
+        object_id="used",
+    )
+    journal.finish(attempt, status="success")
+    incomplete = history([tmp_path], "musique")
+    assert incomplete.gaps == {"unreferenced_legacy_journals": 1}
+    assert incomplete.planned == {"used", "untouched"}
+    assert not incomplete.executed and not incomplete.attempts
+
+    write_json(
+        path, {**manifest, "status": "failed", "token_accounting": journal.reference()}
+    )
+    verified = history([tmp_path], "musique")
+    assert not verified.gaps
+    assert verified.executed == {"used"}
+    assert verified.planned - verified.executed == {"untouched"}
+    assert list(verified.attempts.values()) == ["used"]
