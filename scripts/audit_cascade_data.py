@@ -119,6 +119,33 @@ class History:
     e2_files: dict = field(default_factory=dict)
     e2_executed: set = field(default_factory=set)
     gaps: Counter = field(default_factory=Counter)
+    attempts: dict = field(default_factory=dict)
+    shared_unbound_attempts: set = field(default_factory=set)
+
+    def observe_attempt(self, row, case, *, diagnostic=False, nested=False):
+        key = (row["run_id"], row["attempt_id"])
+        qid = case["question_id"] if case is not None else None
+        require(
+            key not in self.attempts or self.attempts[key] == qid,
+            "Conflicting historical attempt binding",
+        )
+        if key not in self.attempts and qid is None:
+            self.gaps[
+                "unbound_e2_attempts" if nested else "unbound_legacy_attempts"
+            ] += 1
+        self.attempts[key] = qid
+        if case is not None:
+            self.observe(case, diagnostic=diagnostic, nested=nested)
+
+    def observe_outcome(self, row, *, nested=False):
+        status = row["status"]
+        self.planned.add(row["question_id"])
+        if status in {"completed", "attempted_failed", "failed"}:
+            self.observe(row, nested=nested)
+        else:
+            require(
+                status.startswith("not_attempted"), "Unknown historical case status"
+            )
 
     def observe(self, row, diagnostic=False, nested=False):
         qid = row["question_id"]
@@ -174,19 +201,21 @@ def add_e2_history(directory, dataset, plan_catalog, record, source):
     operation_ids = {}
     if diagnostic:
         for case in (plan or {}).get("cases", []):
-            if case["dataset"] != dataset:
-                continue
+            require(
+                digest(case["payload"]) == case["payload_sha256"],
+                "Diagnostic payload SHA mismatch",
+            )
             key = digest(
                 {
                     "plan": plan_sha,
                     "method": case["method"],
-                    "dataset": dataset,
+                    "dataset": case["dataset"],
                     "qid": case["question_id"],
                     "operation": "reader",
                     "payload": case["payload"],
                 }
             )
-            operation_ids[key] = case
+            operation_ids[key] = (case, "reader")
         planned_diagnostics = {
             (c["method"], c["question_id"], c["payload_sha256"])
             for c in (plan or {}).get("cases", [])
@@ -222,12 +251,17 @@ def add_e2_history(directory, dataset, plan_catalog, record, source):
                 and row.get("run_id") == manifest["run_id"],
                 "Historical E2 checkpoint identity mismatch",
             )
-            if row["dataset"] != dataset:
-                continue
-            record.observe(row, nested=True)
+            if row["dataset"] == dataset:
+                record.observe_outcome(row, nested=True)
             for op in row.get("operations", []):
                 if not op.get("reused") and op.get("journal_object_id"):
-                    operation_ids[op["journal_object_id"]] = row
+                    binding = (row, op["operation"])
+                    object_id = op["journal_object_id"]
+                    require(
+                        operation_ids.get(object_id, binding) == binding,
+                        "Conflicting E2 operation binding",
+                    )
+                    operation_ids[object_id] = binding
 
     evaluation_path = directory / "evaluation.json"
     if evaluation_path.is_file():
@@ -237,15 +271,8 @@ def add_e2_history(directory, dataset, plan_catalog, record, source):
             "Historical E2 evaluation run mismatch",
         )
         for row in evaluation["question_results"]:
-            if row["dataset"] != dataset:
-                continue
-            if row["status"] in {"completed", "attempted_failed", "failed"}:
-                record.observe(row, nested=True)
-            else:
-                require(
-                    row["status"].startswith("not_attempted"),
-                    "Unknown historical case status",
-                )
+            if row["dataset"] == dataset:
+                record.observe_outcome(row, nested=True)
         record.e2_files[f"{source}/evaluation.json"] = dense.sha256_file(
             evaluation_path
         )
@@ -260,16 +287,81 @@ def add_e2_history(directory, dataset, plan_catalog, record, source):
         record.gaps["torn_e2_journal"] += 1
     record.e2_files[f"{source}/{journal.name}"] = reference["journal_sha256"]
     for row in token_accounting.read_records(journal):
-        if row["event"] != "started" or row.get("dataset") != dataset:
+        if row["event"] != "started":
             continue
-        case = operation_ids.get(row.get("object_id"))
-        if case is None:
-            record.gaps["unbound_e2_attempts"] += 1
-        else:
+        scope = (row["dataset"], row["method"])
+        shared = scope == ("both", "shared_e2")
+        binding = operation_ids.get(row.get("object_id"))
+        case = None
+        if binding is not None:
+            case, operation = binding
             require(
-                row["method"] == case["method"], "Historical E2 attempt method mismatch"
+                (shared or scope == (case["dataset"], case["method"]))
+                and row["operation"] == operation,
+                "Historical E2 attempt scope or operation mismatch",
             )
-            record.observe(case, diagnostic=diagnostic, nested=True)
+        if case is not None and case["dataset"] != dataset:
+            continue
+        if case is None and not shared and row["dataset"] != dataset:
+            continue
+        record.observe_attempt(row, case, diagnostic=diagnostic, nested=True)
+        if shared and case is None:
+            record.shared_unbound_attempts.add((row["run_id"], row["attempt_id"]))
+
+
+def add_legacy_manifest(path, obj, dataset, record, source):
+    planned = set(obj.get("expected_question_ids", []))
+    record.planned.update(planned)
+    if obj.get("mode") == "target-functionality-smoke":
+        for row in obj.get("question_outcomes", []):
+            require(row["question_id"] in planned, "Legacy outcome outside frozen plan")
+            if row["status"] == "completed":
+                record.observe(row)
+            else:
+                require(
+                    row["status"] == "failed"
+                    or row["status"].startswith("not_attempted"),
+                    "Unknown legacy outcome status",
+                )
+        failure = obj.get("failed_reader_response")
+        if failure is not None:
+            require(
+                failure["question_id"] in planned, "Legacy failure outside frozen plan"
+            )
+            name = failure["file"]
+            require(Path(name).name == name, "Invalid legacy response name")
+            response = path.parent / name
+            if response.is_file():
+                require(
+                    dense.sha256_file(response) == failure["sha256"],
+                    "Legacy failed response SHA mismatch",
+                )
+                record.observe(failure)
+            else:
+                record.gaps["missing_legacy_failed_response"] += 1
+    reference = obj.get("token_accounting")
+    if reference is None:
+        return
+    name = reference["journal_file"]
+    require(Path(name).name == name, "Invalid legacy journal name")
+    if not (path.parent / name).is_file():
+        record.gaps["missing_legacy_journal"] += 1
+        return
+    verified = token_accounting.verified_reference(obj, path)
+    if verified["status"] != "verified":
+        record.gaps["torn_legacy_journal"] += 1
+    record.legacy_files[f"{source}/{name}"] = reference["journal_sha256"]
+    method = path.name.split("-", 1)[0]
+    for row in token_accounting.read_records(verified["path"]):
+        if row["event"] != "started" or row["phase"] not in {"reader", "retrieval"}:
+            continue
+        require(
+            row["dataset"] == dataset and row["method"] == method,
+            "Legacy journal scope mismatch",
+        )
+        qid = row.get("object_id")
+        case = {"question_id": qid} if qid in planned else None
+        record.observe_attempt(row, case)
 
 
 def history(roots, dataset):
@@ -294,7 +386,7 @@ def history(roots, dataset):
                 obj = dense.read_json(path)
                 if obj.get("dataset") != dataset:
                     continue
-                record.planned.update(obj.get("expected_question_ids", []))
+                add_legacy_manifest(path, obj, dataset, record, str(number))
             elif pattern.fullmatch(path.name):
                 with path.open(encoding="utf-8") as stream:
                     for line in stream:
@@ -556,6 +648,10 @@ def audit_dataset(dataset, args, locked, e3):
         saved_history.executed | saved_history.diagnostic,
         saved_history.texts,
     )
+    bound_ids = {qid for qid in saved_history.attempts.values() if qid is not None}
+    unresolved = sum(qid is None for qid in saved_history.attempts.values())
+    overlap = set(candidates) & (saved_history.executed | saved_history.diagnostic)
+    require(not overlap, "Candidate overlaps verified history")
     audit.update(
         terminal_run_id=manifest["run_id"],
         filtering=counts,
@@ -574,6 +670,16 @@ def audit_dataset(dataset, args, locked, e3):
             "e2_files": len(saved_history.e2_files),
             "e2_history_sha256": digest(saved_history.e2_files),
             "gaps": dict(saved_history.gaps),
+            "attempts": {
+                "started": len(saved_history.attempts),
+                "bound": len(saved_history.attempts) - unresolved,
+                "unresolved": unresolved,
+                "unresolved_shared_scope": len(saved_history.shared_unbound_attempts),
+                "bound_question_ids": len(bound_ids),
+                "bound_candidate_overlap": len(set(candidates) & bound_ids),
+                "verified_history_candidate_overlap": len(overlap),
+            },
+            "history_admission_complete": not saved_history.gaps,
         },
         evaluation_sha256=dense.sha256_file(output / "evaluation.json"),
         split_sha256=dense.sha256_file(split_path),

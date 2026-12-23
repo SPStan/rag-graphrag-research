@@ -12,8 +12,9 @@ from scripts.audit_cascade_data import (
     select_candidates,
 )
 from scripts.run_dense import sha256_file
-from scripts.e2_evaluation import case_key
+from scripts.e2_evaluation import Calls, case_key
 from scripts.run_dense_target import digest
+from scripts.token_accounting import Journal
 
 
 def test_candidates_deduplicate_and_require_full_passage_identity():
@@ -214,3 +215,203 @@ def test_support_overlap_categories_and_order():
         "some_support_shared": 1,
         "no_support_shared": 1,
     }
+
+
+def write_json(path, payload):
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    return sha256_file(path)
+
+
+def start_reader(journal, object_id, operation="reader"):
+    attempt = journal.start(
+        phase="reader" if operation == "reader" else "index",
+        operation=operation,
+        provider="target_api",
+        model="fixture",
+        kind="llm" if operation == "reader" else "embedding",
+        object_id=object_id,
+    )
+    journal.finish(attempt, status="success")
+    return attempt["attempt_id"]
+
+
+def test_shared_e2_journal_resolves_both_datasets_and_outcome_status(tmp_path):
+    run = tmp_path / "results/raw/e2-test"
+    plans = tmp_path / ".cache"
+    plans.mkdir()
+    plan = {
+        "datasets": {
+            "musique": {"question_ids": ["failed", "planned", "started"]},
+            "hotpotqa": {"question_ids": ["hot"]},
+        }
+    }
+    write_json(plans / "e2-test-plan.json", plan)
+    calls = Calls(run, plan, run_id="shared")
+    cases = (
+        ("musique", "dense", "failed", "attempted_failed", "a"),
+        ("musique", "dense", "planned", "not_attempted", None),
+        ("musique", "hipporag2", "started", "not_attempted", "b"),
+        ("hotpotqa", "raptor", "hot", "completed", "c"),
+    )
+    results, rows = {}, []
+    for dataset, method, qid, status, object_id in cases:
+        operations = []
+        if object_id is not None:
+            start_reader(calls.journal, object_id)
+            operations = [{"journal_object_id": object_id, "operation": "reader"}]
+        row = {
+            "dataset": dataset,
+            "method": method,
+            "question_id": qid,
+            "status": status,
+            "operations": operations,
+            "run_id": "shared",
+        }
+        key = case_key(dataset, method, qid)
+        results[key] = write_json(run / f"question-{key}.json", row)
+        rows.append(row)
+    write_json(
+        run / "manifest.json",
+        {
+            "run_id": "shared",
+            "status": "failed",
+            "results": results,
+            "plan_sha256": digest(plan),
+            "token_accounting": calls.journal.reference(),
+        },
+    )
+    write_json(run / "evaluation.json", {"run_id": "shared", "question_results": rows})
+    mu = history([tmp_path], "musique")
+    hot = history([tmp_path], "hotpotqa")
+    assert mu.executed == {"failed", "started"}
+    assert mu.planned - mu.executed == {"planned"}
+    assert hot.executed == {"hot"}
+    assert set(mu.attempts.values()) == {"failed", "started"}
+    assert set(hot.attempts.values()) == {"hot"}
+    assert mu.gaps == hot.gaps == {}
+
+
+def test_stopped_diagnostic_links_frozen_payload_and_surfaces_unbound_attempt(tmp_path):
+    run = tmp_path / "results/raw/e2-diagnostic"
+    plans = tmp_path / ".cache"
+    plans.mkdir()
+    payload = {"model": "fixture"}
+    cases = [
+        {
+            "dataset": "musique",
+            "method": "dense",
+            "question_id": qid,
+            "payload": payload,
+            "payload_sha256": digest(payload),
+        }
+        for qid in ("used", "planned")
+    ]
+    plan = {"cases": cases}
+    write_json(plans / "e2-diagnostic-plan.json", plan)
+    calls = Calls(run, plan, run_id="diagnostic")
+    object_id = digest(
+        {
+            "plan": digest(plan),
+            "dataset": "musique",
+            "method": "dense",
+            "qid": "used",
+            "operation": "reader",
+            "payload": payload,
+        }
+    )
+    start_reader(calls.journal, object_id)
+    unbound = start_reader(calls.journal, "unmapped")
+    write_json(
+        run / "manifest.json",
+        {
+            "run_id": "diagnostic",
+            "status": "failed",
+            "results": [],
+            "plan_sha256": digest(plan),
+            "token_accounting": calls.journal.reference(),
+        },
+    )
+    result = history([tmp_path], "musique")
+    assert result.diagnostic == {"used"}
+    assert result.planned - result.diagnostic == {"planned"}
+    assert set(result.attempts.values()) == {"used", None}
+    assert result.gaps == {"unbound_e2_attempts": 1}
+    assert result.shared_unbound_attempts == {("diagnostic", unbound)}
+
+
+def test_legacy_target_failed_reader_is_a_used_question(tmp_path):
+    raw = tmp_path / "results/raw"
+    raw.mkdir(parents=True)
+    journal = Journal(
+        raw / "dense-musique-old.tokens.jsonl",
+        run_id="old",
+        dataset="musique",
+        method="dense",
+    )
+    start_reader(journal, "used")
+    start_reader(journal, "service", operation="index_embedding")
+    response = raw / "response.json"
+    sha = write_json(response, {"choices": [{"finish_reason": "length"}]})
+    write_json(
+        raw / "dense-musique-old.manifest.json",
+        {
+            "run_id": "old",
+            "dataset": "musique",
+            "mode": "target-functionality-smoke",
+            "status": "failed",
+            "expected_question_ids": ["used", "untouched"],
+            "question_outcomes": [
+                {"question_id": "used", "status": "failed"},
+                {"question_id": "untouched", "status": "not_attempted_after_stop"},
+            ],
+            "failed_reader_response": {
+                "question_id": "used",
+                "file": response.name,
+                "sha256": sha,
+            },
+            "token_accounting": journal.reference(),
+        },
+    )
+    result = history([tmp_path], "musique")
+    assert result.executed == {"used"}
+    assert result.planned - result.executed == {"untouched"}
+    assert list(result.attempts.values()) == ["used"]
+    assert result.gaps == {}
+
+
+def test_concrete_e2_journal_rejects_mismatched_method(tmp_path):
+    run = tmp_path / "results/raw/e2-test"
+    plans = tmp_path / ".cache"
+    plans.mkdir()
+    plan = {"datasets": {"musique": {"question_ids": ["qid"]}}}
+    write_json(plans / "e2-test-plan.json", plan)
+    journal = Journal(
+        run / "usage.jsonl", run_id="run", method="dense", dataset="musique"
+    )
+    start_reader(journal, "object")
+    key = case_key("musique", "hipporag2", "qid")
+    checkpoint_sha = write_json(
+        run / f"question-{key}.json",
+        {
+            "dataset": "musique",
+            "method": "hipporag2",
+            "question_id": "qid",
+            "run_id": "run",
+            "status": "attempted_failed",
+            "operations": [
+                {"journal_object_id": "object", "operation": "reader"},
+            ],
+        },
+    )
+    write_json(
+        run / "manifest.json",
+        {
+            "run_id": "run",
+            "status": "failed",
+            "results": {key: checkpoint_sha},
+            "plan_sha256": digest(plan),
+            "token_accounting": journal.reference(),
+        },
+    )
+    with pytest.raises(ValueError, match="attempt scope or operation mismatch"):
+        history([tmp_path], "musique")
