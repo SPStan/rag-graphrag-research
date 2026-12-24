@@ -1,11 +1,25 @@
 # Текущая работа и критерии завершения
 
-## Текущий блок — issue22 и аудит issue45
+## Текущий блок — предварительные расчёты #47–49
 
-Показ E1–E5 состоялся. [Отчёт вехи](MILESTONE_REPORT.md) содержит запись
-обсуждения. Руководитель принял объяснение oracle.
-Аудит №45 оформлен в [PR #59](https://github.com/SPStan/rag-graphrag-research/pull/59).
-Фиксация протокола — отдельный этап №46.
+Показ E1–E5 (#22) завершён, запись обсуждения в [отчёте вехи](MILESTONE_REPORT.md).
+[Аудит #45](https://github.com/SPStan/rag-graphrag-research/pull/59) и
+[протокол #46](https://github.com/SPStan/rag-graphrag-research/pull/60) ещё
+в Draft. За основу расчётов взят протокол на коммите fd1fd10. Заключения
+по 300 + 300 парам настройки предварительные.
+
+- [#47, PR #61](https://github.com/SPStan/rag-graphrag-research/pull/61) —
+  стоимость по ID, амортизация и исправленное сравнение на границе бюджета.
+- [#48, PR #62](https://github.com/SPStan/rag-graphrag-research/pull/62) —
+  [каскад E6](E6_CASCADE.md) оценён по внешним фолдам. Он уложился в 60% цены
+  HippoRAG2 и не достиг 95% его F1 на обоих наборах. NER CLI проверен
+  синтетически. Реальный распознаватель и его SHA ждут согласования.
+- [#49, PR #63](https://github.com/SPStan/rag-graphrag-research/pull/63) —
+  [верхняя граница](E6_ORACLE.md) при 60% составляет 57,78% и 79,92% F1.
+  PR идут стеком #61 → #62 → #63. Новых модельных запросов не было.
+
+Следующий этап — #50 после согласования продолжения по протоколу. Модель,
+пороги E7 и оценка новых кандидатов ещё не запускались.
 
 **E1 status:** 6/6 indexes completed under the structural protocol; physical known tokens=32601955; cost_complete=False; unknown reserve61588 preserved. Final audit/verify completed; monitoring paused.
 

@@ -196,6 +196,20 @@ def build(root):
     }
 
 
+def chart_point(value):
+    return value["query_tokens_per_question"]["llm"]["value"], 100 * value["f1"]
+
+
+def oracle_points(bound):
+    uncapped = chart_point(bound["unconstrained"])
+    if bound["status"] != "bounded":
+        return [(uncapped, "uncapped", False)]
+    feasible = chart_point(bound["feasible"])
+    if bound["exact"] and feasible == uncapped:
+        return [(feasible, "capped = uncapped", True)]
+    return [(feasible, "feasible", True), (uncapped, "uncapped", False)]
+
+
 def plot(report, output):
     import matplotlib
 
@@ -206,9 +220,6 @@ def plot(report, output):
     for ax, dataset in zip(axes, e6.FOLD_PINS, strict=True):
         row = report["datasets"][dataset]
 
-        def xy(value):
-            return value["query_tokens_per_question"]["llm"]["value"], 100 * value["f1"]
-
         for key, label, marker, color in (
             ("dense", "Dense", "o", "#555555"),
             ("hippo", "HippoRAG2", "s", "#895630"),
@@ -217,33 +228,41 @@ def plot(report, output):
         ):
             estimate = row["policies"][key]
             if estimate:
-                ax.scatter(*xy(estimate), label=label, marker=marker, color=color)
+                ax.scatter(
+                    *chart_point(estimate), label=label, marker=marker, color=color
+                )
+        if row["random_at_budget"] is not None:
+            ax.scatter(
+                *chart_point(row["random_at_budget"]),
+                label="Random at 60% budget",
+                marker="X",
+                color="#94742f",
+                zorder=4,
+            )
+        uppers = set()
         for mode, color, marker in (
             ("direct", "#317986", "^"),
             ("cascade", "#35734f", "P"),
         ):
             bound = row[mode]
-            if bound["status"] == "bounded":
+            for point, description, filled in oracle_points(bound):
                 ax.scatter(
-                    *xy(bound["feasible"]),
-                    label=f"{mode.title()} oracle, feasible",
+                    *point,
+                    label=f"{mode.title()} oracle ({description})",
                     marker=marker,
-                    color=color,
+                    edgecolors=color,
+                    facecolors=color if filled else "none",
                 )
-                ax.scatter(
-                    row["limit"],
-                    100 * bound["upper_f1"],
-                    marker="_",
-                    s=145,
-                    color=color,
-                    label="Certified upper bound" if mode == "direct" else None,
-                )
+            if bound["status"] == "bounded" and not bound["exact"]:
+                uppers.add(bound["upper_f1"])
+        for i, upper in enumerate(sorted(uppers)):
             ax.scatter(
-                *xy(bound["unconstrained"]),
-                label=f"{mode.title()} oracle, uncapped",
-                marker=marker,
-                facecolors="none",
-                edgecolors=color,
+                row["limit"],
+                100 * upper,
+                marker="_",
+                s=145,
+                color="#333333",
+                label="Certified upper bound" if i == 0 else None,
             )
         ax.axvline(
             row["limit"], linestyle="--", color="#666666", label="60% of Hippo cost"
@@ -262,8 +281,10 @@ def plot(report, output):
         ax.grid(alpha=0.18)
     handles, labels = axes[0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="outside lower center", ncol=4, fontsize=8)
-    fig.savefig(output, dpi=160)
-    plt.close(fig)
+    try:
+        e6.save_figure(fig, output)
+    finally:
+        plt.close(fig)
 
 
 def main(argv=None):
@@ -272,6 +293,7 @@ def main(argv=None):
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--figure", type=Path)
     args = parser.parse_args(argv)
+    e6.validate_outputs(args.output, args.figure)
     report = build(args.artifact_root)
     e6.write_report(report, args.output)
     if args.figure:

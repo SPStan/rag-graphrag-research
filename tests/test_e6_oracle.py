@@ -89,3 +89,32 @@ def test_cascade_reserves_dense_and_unknown_usage_preserves_status():
     assert summarize_mode(pairs, "cascade", 2, 0)["status"] == "infeasible"
     unknown = {"a": Pair(d, Outcome(1, 1, Cost(Tokens(3, False))))}
     assert summarize_mode(unknown, "direct", 5, 0)["status"] == "unknown_usage"
+
+
+def test_oracle_chart_combines_coincident_optima():
+    from scripts.e6_oracle import oracle_points
+
+    row = {"query_tokens_per_question": {"llm": {"value": 2}}, "f1": 0.5}
+    model = {"status": "bounded", "exact": True, "unconstrained": row, "feasible": row}
+    assert oracle_points(model) == [((2, 50), "capped = uncapped", True)]
+    lower = {**row, "f1": 0.25}
+    assert oracle_points({**model, "exact": False, "feasible": lower}) == [
+        ((2, 25), "feasible", True),
+        ((2, 50), "uncapped", False),
+    ]
+
+
+def test_oracle_cli_refuses_figure_overwrite_and_collision(tmp_path, monkeypatch):
+    import pytest
+    from scripts import e6_oracle
+
+    output = tmp_path / "report.json"
+    existing = tmp_path / "existing.png"
+    existing.write_bytes(b"keep")
+    monkeypatch.setattr(e6_oracle, "build", lambda *_: pytest.fail("build executed"))
+    args = ["--artifact-root", str(tmp_path), "--output", str(output)]
+    with pytest.raises(ValueError, match="distinct"):
+        e6_oracle.main([*args, "--figure", str(output)])
+    with pytest.raises(FileExistsError):
+        e6_oracle.main([*args, "--figure", str(existing)])
+    assert not output.exists() and existing.read_bytes() == b"keep"
