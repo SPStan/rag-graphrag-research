@@ -172,3 +172,20 @@ def test_oracle_uses_strict_baseline_exported_alongside_ner(tmp_path, monkeypatc
         e6.write_report(changed, invalid)
         with pytest.raises(ValueError, match="baseline differs"):
             e6_oracle.build(tmp_path, invalid)
+
+
+def test_measured_ner_bound_to_baseline(tmp_path):
+    import pytest
+    from scripts import e6_oracle
+
+    root = e6_oracle.cost.ROOT / "results/summary"
+    side = root / "e6-ner.json"
+    baseline = (root / "e6-cascade.json").read_bytes().replace(b"\r\n", b"\n")
+    pinned = tmp_path / "saved.json"
+    pinned.write_bytes(side.read_bytes().replace(b"\r\n", b"\n"))
+    assert set(e6_oracle.measured(pinned, baseline)) == set(e6_oracle.e6.FOLD_PINS)
+    with pytest.raises(ValueError, match="baseline mismatch"):
+        e6_oracle.measured(pinned, baseline + b" ")
+    pinned.write_bytes(pinned.read_bytes() + b" ")
+    with pytest.raises(ValueError, match="SHA"):
+        e6_oracle.measured(pinned, baseline)

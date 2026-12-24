@@ -143,15 +143,38 @@ def summarize_mode(pairs, mode, cap, e6_f1):
     }
 
 
+NER_SHA = "61b8dc55b67524d3320a616400cddafe8baa11022341e9ea85236f01da093d9d"
+
+
+def measured(path, baseline):
+    ner = cost.read_json(path, NER_SHA)
+    if (
+        ner["baseline_sha256"] != hashlib.sha256(baseline).hexdigest()
+        or ner["baseline_run_id"] != json.loads(baseline)["offline_run_id"]
+        or set(ner["datasets"]) != set(e6.FOLD_PINS)
+    ):
+        raise ValueError("NER baseline mismatch")
+    return ner["datasets"]
+
+
 def build(root, e6_report_path=None):
     path = e6_report_path or cost.ROOT / "results/summary/e6-cascade.json"
-    data = path.read_bytes()
+    data = path.read_bytes().replace(b"\r\n", b"\n")
     e6_report = json.loads(data)
     expected = e6.build(root)
     normalized = {"sort_keys": True, "separators": (",", ":"), "allow_nan": False}
     if json.dumps(e6_report, **normalized) != json.dumps(expected, **normalized):
         raise ValueError("E6 baseline differs from replay on pinned real inputs")
     datasets = {}
+    ner = (
+        measured(cost.ROOT / "results/summary/e6-ner.json", data)
+        if e6_report_path is None
+        or hashlib.sha256(data).hexdigest()
+        == cost.read_json(cost.ROOT / "results/summary/e6-ner.json", NER_SHA)[
+            "baseline_sha256"
+        ]
+        else {}
+    )
     for ds, e6_rows in e6_report["datasets"].items():
         pairs, _, source = e6.load_pairs(root, ds)
         dense = cost.evaluate(pairs, set())
@@ -169,11 +192,19 @@ def build(root, e6_report_path=None):
             if direct_limit is None
             else cost.random_at_cost(dense, hippo, cost.Tokens(direct_limit))
         )
+        policies = dict(e6_rows["policies"])
+        if ner:
+            r = ner[ds]
+            policies.update(
+                ner_router=r["policy"],
+                ner_random_share=r["random_equal_share"],
+                ner_random_cost=r["random_equal_cost"],
+            )
         datasets[ds] = {
             "n": len(pairs),
             "inputs": source,
             "limit": direct_limit,
-            "policies": e6_rows["policies"],
+            "policies": policies,
             "random_at_budget": random_limit.as_dict() if random_limit else None,
             "random_at_budget_status": random_status,
             "direct": summarize_mode(pairs, "direct", cap, e6_f1),
@@ -185,6 +216,7 @@ def build(root, e6_report_path=None):
         "code_sha256_lf": hashlib.sha256(
             Path(__file__).read_text(encoding="utf-8").encode()
         ).hexdigest(),
+        "ner_sha256": NER_SHA if ner else None,
         "e6_sha256": hashlib.sha256(data).hexdigest(),
         "offline_run_id": e6.digest(
             [
@@ -192,6 +224,7 @@ def build(root, e6_report_path=None):
                     Path(__file__).read_text(encoding="utf-8").encode()
                 ).hexdigest(),
                 e6_report["offline_run_id"],
+                NER_SHA if ner else None,
             ]
         ),
         "model_requests": 0,
@@ -219,18 +252,21 @@ def plot(report, output):
     matplotlib.use("Agg")
     from matplotlib import pyplot as plt
 
-    fig, axes = plt.subplots(1, 2, figsize=(11, 4.3), layout="constrained")
+    fig, axes = plt.subplots(1, 2, figsize=(12, 5.6), layout="constrained")
     for ax, dataset in zip(axes, e6.FOLD_PINS, strict=True):
         row = report["datasets"][dataset]
 
         for key, label, marker, color in (
+            ("ner_router", "NER", "*", "#ca5a13"),
+            ("ner_random_share", "Random at NER graph share", "h", "#d39c3f"),
+            ("ner_random_cost", "Random at NER cost", "+", "#14777c"),
             ("dense", "Dense", "o", "#555555"),
             ("hippo", "HippoRAG2", "s", "#895630"),
             ("e6_crossfit", "E6", "D", "#aa2849"),
             ("random_equal_share", "Random at E6 graph share", "^", "#397337"),
             ("random_equal_cost", "Random at E6 cost", "v", "#4c50a4"),
         ):
-            estimate = row["policies"][key]
+            estimate = row["policies"].get(key)
             if estimate:
                 ax.scatter(
                     *chart_point(estimate), label=label, marker=marker, color=color

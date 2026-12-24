@@ -1,5 +1,5 @@
 {
-  "code_sha256_lf": "87d8926cfaac17306c8d3787ef7893df2b58ad0782739522ef693b842c4a3dfd",
+  "code_sha256_lf": "24e8a5728070b2da883ac02d7a0cb7794a1d156ce2f04ef327f04b4c1d1ec2c6",
   "datasets": {
     "hotpotqa": {
       "cascade": {
@@ -219,6 +219,78 @@
               "complete": true,
               "known": 4544.663333333334,
               "value": 4544.663333333334
+            }
+          }
+        },
+        "ner_random_cost": {
+          "budget_status": "over",
+          "em": 0.6482545883896267,
+          "f1": 0.7596781482057899,
+          "f1_minus_95pct_hippo": 0.01598757119021299,
+          "graph_share": 0.6843102413662223,
+          "llm_minus_60pct_hippo": 825.3220000000001,
+          "methods": [
+            "dense",
+            "hipporag2"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 24.44,
+              "value": 24.44
+            },
+            "llm": {
+              "complete": true,
+              "known": 3552.1200000000003,
+              "value": 3552.1200000000003
+            }
+          }
+        },
+        "ner_random_share": {
+          "budget_status": "over",
+          "em": 0.6481666666666667,
+          "f1": 0.7596064975892562,
+          "f1_minus_95pct_hippo": 0.0159159205736793,
+          "graph_share": 0.6833333333333333,
+          "llm_minus_60pct_hippo": 822.2505555555558,
+          "methods": [
+            "dense",
+            "hipporag2"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 24.44,
+              "value": 24.44
+            },
+            "llm": {
+              "complete": true,
+              "known": 3549.048555555556,
+              "value": 3549.048555555556
+            }
+          }
+        },
+        "ner_router": {
+          "budget_status": "over",
+          "em": 0.6366666666666667,
+          "f1": 0.750578218078218,
+          "f1_minus_95pct_hippo": 0.006887641062641059,
+          "graph_share": 0.6833333333333333,
+          "llm_minus_60pct_hippo": 825.3220000000001,
+          "methods": [
+            "dense",
+            "hipporag2"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 24.44,
+              "value": 24.44
+            },
+            "llm": {
+              "complete": true,
+              "known": 3552.1200000000003,
+              "value": 3552.1200000000003
             }
           }
         },
@@ -515,6 +587,78 @@
             }
           }
         },
+        "ner_random_cost": {
+          "budget_status": "over",
+          "em": 0.37643350669898334,
+          "f1": 0.4825932033958921,
+          "f1_minus_95pct_hippo": -0.01987380780875353,
+          "graph_share": 0.5310017336565005,
+          "llm_minus_60pct_hippo": 380.9773333333337,
+          "methods": [
+            "dense",
+            "hipporag2"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 26.453333333333337,
+              "value": 26.453333333333337
+            },
+            "llm": {
+              "complete": true,
+              "known": 3181.5733333333337,
+              "value": 3181.5733333333337
+            }
+          }
+        },
+        "ner_random_share": {
+          "budget_status": "over",
+          "em": 0.3763333333333333,
+          "f1": 0.4824942696784237,
+          "f1_minus_95pct_hippo": -0.01997274152622197,
+          "graph_share": 0.53,
+          "llm_minus_60pct_hippo": 377.8032000000003,
+          "methods": [
+            "dense",
+            "hipporag2"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 26.453333333333337,
+              "value": 26.453333333333337
+            },
+            "llm": {
+              "complete": true,
+              "known": 3178.3992000000003,
+              "value": 3178.3992000000003
+            }
+          }
+        },
+        "ner_router": {
+          "budget_status": "over",
+          "em": 0.37,
+          "f1": 0.4705793100399778,
+          "f1_minus_95pct_hippo": -0.031887701164667825,
+          "graph_share": 0.53,
+          "llm_minus_60pct_hippo": 380.9773333333337,
+          "methods": [
+            "dense",
+            "hipporag2"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 26.453333333333337,
+              "value": 26.453333333333337
+            },
+            "llm": {
+              "complete": true,
+              "known": 3181.5733333333337,
+              "value": 3181.5733333333337
+            }
+          }
+        },
         "random_equal_cost": {
           "budget_status": "within",
           "em": 0.3539778159294419,
@@ -588,9 +732,10 @@
       "random_at_budget_status": "matched"
     }
   },
-  "e6_sha256": "e40b2e417894cd1f22ea3d488161f40a907756170a3e5fcd676207d0bb8e643f",
+  "e6_sha256": "0f4d82fc445df83d1ef326342e58c2aa7ca6ff6657a02175939303e970c0e442",
   "model_requests": 0,
-  "offline_run_id": "1b77c3938f2257505e2174106393c3c983367b6683d342464d2f604da897d7b2",
+  "ner_sha256": "61b8dc55b67524d3320a616400cddafe8baa11022341e9ea85236f01da093d9d",
+  "offline_run_id": "d458e681d1561d9e66c1235591d8c541162a7b9a9cff1fd036cfa397cd5e70fe",
   "protocol_commit": "fd1fd102c7d8a9205968bbe0d624a21508963d2b",
   "status": "preliminary"
 }
