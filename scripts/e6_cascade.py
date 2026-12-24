@@ -5,6 +5,10 @@ import hashlib
 import json
 import math
 from pathlib import Path
+import re
+import sys
+import time
+import tracemalloc
 import unicodedata
 
 from scripts import dense_error_signal as e5
@@ -90,15 +94,94 @@ def ner_choices(questions, recognize):
     }
 
 
-def spacy_entities(model):
-    """Adapt an already loaded, approved local pipeline. Never load one implicitly."""
-    if (model.meta.get("lang"), model.meta.get("name"), model.meta.get("version")) != (
+def check_ner_meta(meta):
+    if (meta.get("lang"), meta.get("name"), meta.get("version")) != (
         "en",
         "core_web_sm",
         "3.8.0",
     ):
         raise ValueError("require en_core_web_sm 3.8.0")
+
+
+def spacy_entities(model):
+    """Adapt an already loaded local pipeline."""
+    check_ner_meta(model.meta)
+    if "ner" not in model.pipe_names:
+        raise ValueError("local pipeline has no NER component")
     return lambda text: model(text).ents
+
+
+def ner_tree_sha256(directory):
+    """Hash a sorted manifest of path and file SHA pairs for an unpacked model."""
+    if not directory.is_dir() or directory.is_symlink():
+        raise ValueError("require a local model directory without symlinks")
+    entries = []
+    for path in sorted(directory.rglob("*")):
+        if path.is_symlink():
+            raise ValueError("NER model directory contains a symlink")
+        if path.is_file():
+            entries.append(
+                [
+                    path.relative_to(directory).as_posix(),
+                    hashlib.sha256(path.read_bytes()).hexdigest(),
+                ]
+            )
+    return digest(sorted(entries))
+
+
+def load_ner(directory, expected_sha256, expected_spacy):
+    if not re.fullmatch(r"[0-9a-f]{64}", expected_sha256):
+        raise ValueError("invalid NER SHA-256")
+    if ner_tree_sha256(directory) != expected_sha256:
+        raise ValueError("NER directory SHA-256 mismatch")
+    check_ner_meta(cost.read_json(directory / "meta.json"))
+    import spacy
+
+    if spacy.__version__ != expected_spacy:
+        raise ValueError("spaCy version pin mismatch")
+    return spacy_entities(spacy.load(directory))
+
+
+def process_peak_rss_bytes():
+    try:
+        import resource
+    except ImportError:
+        return None
+    rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return rss if sys.platform == "darwin" else rss * 1024
+
+
+def measure(action, *args):
+    tracemalloc.start()
+    started = time.process_time()
+    try:
+        result = action(*args)
+        seconds = time.process_time() - started
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    return result, {
+        "cpu_seconds": seconds,
+        "python_peak_bytes": peak,
+        "process_peak_rss_bytes": process_peak_rss_bytes(),
+    }
+
+
+def ner_report(pairs, questions, recognize):
+    graph_ids, resources = measure(ner_choices, questions, recognize)
+    dense = cost.evaluate(pairs, set())
+    hippo = cost.evaluate(pairs, set(pairs))
+    result = cost.evaluate(pairs, graph_ids)
+    status, equal_cost = cost.random_at_cost(dense, hippo, result.query.llm)
+    equal_share = cost.random_mixture(dense, hippo, result.graph_share)
+    return {
+        "policy": report_policy(result, hippo, hippo_cap(pairs)),
+        "decision_sha256": digest(sorted(graph_ids)),
+        "resources": resources,
+        "equal_cost_status": status,
+        "f1_minus_random_equal_cost": result.f1 - equal_cost.f1 if equal_cost else None,
+        "f1_minus_random_equal_share": result.f1 - equal_share.f1,
+    }
 
 
 def thresholds(signals):
@@ -240,16 +323,27 @@ def compare(pairs, signals, folds):
     }
 
 
-def build(root):
+def build(root, *, recognize=None, ner_metadata=None):
     datasets = {}
+    ner = {
+        "status": "pending_approval",
+        "model": "en_core_web_sm 3.8.0",
+        "min_entities": NER_MIN_ENTITIES,
+        **(ner_metadata or {}),
+    }
     for ds, pin in FOLD_PINS.items():
         pairs, rows, inputs = load_pairs(root, ds)
-        folds = frozen_folds({qid: row["question"] for qid, row in rows.items()})
+        questions = {qid: row["question"] for qid, row in rows.items()}
+        folds = frozen_folds(questions)
         if [len(fold) for fold in folds] != [60] * 5 or digest(folds) != pin:
             raise ValueError("protocol fold pin mismatch")
         ds_report = compare(
             pairs, {qid: saved_signal(r) for qid, r in rows.items()}, folds
         )
+        if recognize is not None:
+            result = ner_report(pairs, questions, recognize)
+            ds_report["policies"]["ner_router"] = result.pop("policy")
+            ds_report["ner"] = result
         datasets[ds] = {
             **ds_report,
             "inputs": {
@@ -267,18 +361,20 @@ def build(root):
     return {
         "status": "preliminary",
         "offline_run_id": digest(
-            [code, cost_code, [r["inputs"] for r in datasets.values()]]
+            [
+                code,
+                cost_code,
+                [r["inputs"] for r in datasets.values()],
+                ner.get("model_tree_sha256"),
+                ner.get("spacy_version"),
+            ]
         ),
         "routing_cost_code_sha256_lf": cost_code,
         "protocol_commit": cost.PROTOCOL_COMMIT,
         "signal": e5.VERSION,
         "code_sha256_lf": code,
         "model_requests": 0,
-        "ner": {
-            "status": "pending_approval",
-            "model": "en_core_web_sm 3.8.0",
-            "min_entities": NER_MIN_ENTITIES,
-        },
+        "ner": ner,
         "datasets": datasets,
     }
 
@@ -289,14 +385,91 @@ def write_report(report, output):
         stream.write("\n")
 
 
+def validate_outputs(*paths, protected_root=None):
+    requested = [path for path in paths if path is not None]
+    resolved = [path.resolve() for path in requested]
+    if len(set(resolved)) != len(resolved):
+        raise ValueError("output paths must be distinct")
+    for path, target in zip(requested, resolved, strict=True):
+        if protected_root is not None and target.is_relative_to(
+            protected_root.resolve()
+        ):
+            raise ValueError("output paths must stay outside the NER model directory")
+        if path.exists() or path.is_symlink():
+            raise FileExistsError(f"refusing to overwrite {path}")
+
+
+def save_figure(figure, output):
+    with output.open("xb") as stream:
+        figure.savefig(stream, format=output.suffix.lstrip(".") or "png", dpi=160)
+
+
+def write_table(report, output):
+    parts = ["# E6 offline report", "", f"NER status: {report['ner']['status']}", ""]
+    for dataset, rows in report["datasets"].items():
+        parts.extend(
+            [
+                f"## {dataset}",
+                "",
+                "| Policy | EM (%) | F1 (%) | Graph (%) | LLM tokens | BGE tokens |",
+                "|---|---:|---:|---:|---:|---:|",
+            ]
+        )
+        for name, row in rows["policies"].items():
+            if row is None:
+                continue
+            score = [f"{100 * row[k]:.2f}" for k in ("em", "f1", "graph_share")]
+            price = [
+                str(row["query_tokens_per_question"][k]["value"])
+                for k in ("llm", "bge")
+            ]
+            parts.append("| " + " | ".join((name, *score, *price)) + " |")
+        if "ner" in rows:
+            parts.append("")
+            for kind in ("share", "cost"):
+                delta = rows["ner"][f"f1_minus_random_equal_{kind}"]
+                value = "unavailable" if delta is None else f"{100 * delta:+.2f} pp"
+                parts.append(f"NER minus random at equal {kind}: {value}")
+        parts.append("")
+    if report["ner"]["status"] == "measured":
+        parts.extend(
+            [
+                "## NER resources",
+                "",
+                "| Stage | Process CPU (s) | Peak Python allocations (bytes) | Process peak RSS (bytes) |",
+                "|---|---:|---:|---:|",
+            ]
+        )
+        stages = [("Model loading", report["ner"]["load_resources"])]
+        stages.extend(
+            (ds, rows["ner"]["resources"]) for ds, rows in report["datasets"].items()
+        )
+        for name, profile in stages:
+            parts.append(
+                f"| {name} | {profile['cpu_seconds']:.6f} | "
+                f"{profile['python_peak_bytes']} | {profile['process_peak_rss_bytes']} |"
+            )
+    with output.open("x", encoding="utf-8", newline="\n") as stream:
+        stream.write("\n".join(parts) + "\n")
+
+
 def plot(report, output):
     import matplotlib
 
     matplotlib.use("Agg")
     from matplotlib import pyplot as plt
 
-    fig, axes = plt.subplots(1, 2, figsize=(11, 4.3), layout="constrained")
-    for ax, (dataset, rows) in zip(axes, report["datasets"].items(), strict=True):
+    measured = report["ner"]["status"] == "measured"
+    fig, axes = plt.subplots(
+        2 if measured else 1,
+        2,
+        figsize=(11, 7 if measured else 4.3),
+        layout="constrained",
+    )
+    quality_axes = axes[0] if measured else axes
+    for ax, (dataset, rows) in zip(
+        quality_axes, report["datasets"].items(), strict=True
+    ):
 
         def xy(row):
             return row["query_tokens_per_question"]["llm"]["value"], 100 * row["f1"]
@@ -314,8 +487,9 @@ def plot(report, output):
             ("e6_crossfit", "Selected E6", "D", "#aa2849"),
             ("random_equal_share", "Random, same share", "^", "#397337"),
             ("random_equal_cost", "Random, same cost", "v", "#4c50a4"),
+            ("ner_router", "NER-Router", "P", "#8a4997"),
         ):
-            row = rows["policies"][key]
+            row = rows["policies"].get(key)
             if row:
                 ax.scatter(*xy(row), label=label, marker=marker, color=color, zorder=3)
         ax.axvline(
@@ -333,10 +507,26 @@ def plot(report, output):
             ylabel="Answer F1 (%)",
         )
         ax.grid(alpha=0.18)
-    handles, labels = axes[0].get_legend_handles_labels()
+    if measured:
+        labels = ["Load", *report["datasets"]]
+        profiles = [report["ner"]["load_resources"]]
+        profiles.extend(
+            rows["ner"]["resources"] for rows in report["datasets"].values()
+        )
+        axes[1, 0].bar(labels, [p["cpu_seconds"] for p in profiles], color="#377d8a")
+        axes[1, 0].set(title="NER process CPU by stage", ylabel="Seconds")
+        axes[1, 1].bar(
+            labels,
+            [p["python_peak_bytes"] / 1024**2 for p in profiles],
+            color="#8a4997",
+        )
+        axes[1, 1].set(title="NER peak Python allocations by stage", ylabel="MiB")
+    handles, labels = quality_axes[0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="outside lower center", ncol=4, fontsize=8)
-    fig.savefig(output, dpi=160)
-    plt.close(fig)
+    try:
+        save_figure(fig, output)
+    finally:
+        plt.close(fig)
 
 
 def main(argv=None):
@@ -344,11 +534,32 @@ def main(argv=None):
     parser.add_argument("--artifact-root", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--figure", type=Path)
+    parser.add_argument("--table", type=Path)
+    parser.add_argument("--ner-model-dir", type=Path)
+    parser.add_argument("--ner-sha256")
+    parser.add_argument("--spacy-version")
     args = parser.parse_args(argv)
-    report = build(args.artifact_root)
+    ner_args = (args.ner_model_dir, args.ner_sha256, args.spacy_version)
+    if any(ner_args) and not all(ner_args):
+        parser.error("NER requires --ner-model-dir, --ner-sha256 and --spacy-version")
+    validate_outputs(
+        args.output, args.figure, args.table, protected_root=args.ner_model_dir
+    )
+    recognize = metadata = None
+    if args.ner_model_dir is not None:
+        recognize, profile = measure(load_ner, *ner_args)
+        metadata = {
+            "status": "measured",
+            "model_tree_sha256": args.ner_sha256,
+            "spacy_version": args.spacy_version,
+            "load_resources": profile,
+        }
+    report = build(args.artifact_root, recognize=recognize, ner_metadata=metadata)
     write_report(report, args.output)
     if args.figure:
         plot(report, args.figure)
+    if args.table:
+        write_table(report, args.table)
 
 
 if __name__ == "__main__":

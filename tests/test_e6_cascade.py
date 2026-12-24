@@ -74,3 +74,119 @@ def test_ner_routes_only_from_entity_count():
         e6.spacy_entities(
             SimpleNamespace(meta={"name": "core_web_sm", "version": "3.7.0"})
         )
+
+
+def test_figure_paths_fail_before_calculation_and_saving_is_exclusive(
+    tmp_path, monkeypatch
+):
+    output = tmp_path / "report.json"
+    existing = tmp_path / "existing.png"
+    existing.write_bytes(b"keep")
+    monkeypatch.setattr(e6, "build", lambda *_a, **_kw: pytest.fail("build ran"))
+    common = ["--artifact-root", str(tmp_path), "--output", str(output)]
+    with pytest.raises(FileExistsError):
+        e6.main([*common, "--figure", str(existing)])
+    with pytest.raises(ValueError, match="distinct"):
+        e6.main([*common, "--figure", str(output)])
+    fresh = tmp_path / "figure.png"
+    with pytest.raises(ValueError, match="distinct"):
+        e6.main([*common, "--figure", str(fresh), "--table", str(fresh)])
+    assert not output.exists()
+    assert existing.read_bytes() == b"keep"
+
+    def save(stream, **kwargs):
+        assert kwargs["format"] == "png"
+        stream.write(b"PNG")
+
+    fig = SimpleNamespace(savefig=save)
+    e6.save_figure(fig, fresh)
+    with pytest.raises(FileExistsError):
+        e6.save_figure(fig, fresh)
+    assert fresh.read_bytes() == b"PNG"
+
+
+def test_ner_cli_pins_model_and_writes_metrics_resources_and_artifacts(
+    tmp_path, monkeypatch
+):
+    import json
+    import sys
+
+    model_dir = tmp_path / "model"
+    model_dir.mkdir()
+    meta = {"lang": "en", "name": "core_web_sm", "version": "3.8.0"}
+    (model_dir / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
+    (model_dir / "weights").write_bytes(b"fixture")
+    sha = e6.ner_tree_sha256(model_dir)
+    questions = {
+        str(i): f"Question_{i} Other" if i % 2 else f"Question_{i}" for i in range(300)
+    }
+    pairs = {qid: pair() for qid in questions}
+    rows = {qid: {"question": question} for qid, question in questions.items()}
+    folds_sha = e6.digest(e6.frozen_folds(questions))
+    monkeypatch.setattr(e6, "FOLD_PINS", {"musique": folds_sha})
+    monkeypatch.setattr(
+        e6, "load_pairs", lambda *_: (pairs, rows, {"run_id": "fixture"})
+    )
+    seen = []
+
+    class Model:
+        pipe_names = ["ner"]
+
+        def __init__(self):
+            self.meta = meta
+
+        def __call__(self, text):
+            seen.append(text)
+            return SimpleNamespace(ents=text.split())
+
+    loaded = []
+
+    def load(path):
+        loaded.append(path)
+        return Model()
+
+    monkeypatch.setitem(
+        sys.modules, "spacy", SimpleNamespace(load=load, __version__="3.8.9")
+    )
+    output, figure, table = [
+        tmp_path / name for name in ("out.json", "out.png", "out.md")
+    ]
+
+    def plot(report, path):
+        assert report["datasets"]["musique"]["policies"]["ner_router"]["f1"] == 0.5
+        e6.save_figure(
+            SimpleNamespace(savefig=lambda stream, **_: stream.write(b"plot")), path
+        )
+
+    monkeypatch.setattr(e6, "plot", plot)
+    args = [
+        "--artifact-root",
+        str(tmp_path),
+        "--output",
+        str(output),
+        "--figure",
+        str(figure),
+        "--table",
+        str(table),
+    ]
+    with pytest.raises(SystemExit):
+        e6.main([*args, "--ner-model-dir", str(model_dir)])
+    pins = ["--ner-model-dir", str(model_dir), "--ner-sha256", sha, "--spacy-version"]
+    with pytest.raises(ValueError, match="version pin"):
+        e6.main([*args, *pins, "3.8.8"])
+    (model_dir / "weights").write_bytes(b"tampered")
+    with pytest.raises(ValueError, match="SHA-256 mismatch"):
+        e6.main([*args, *pins, "3.8.9"])
+    (model_dir / "weights").write_bytes(b"fixture")
+    assert not loaded and not seen and not output.exists()
+    e6.main([*args, *pins, "3.8.9"])
+    report = json.loads(output.read_text(encoding="utf-8"))
+    assert report["ner"]["status"] == "measured"
+    assert report["ner"]["model_tree_sha256"] == sha
+    assert report["ner"]["load_resources"]["cpu_seconds"] >= 0
+    assert report["datasets"]["musique"]["ner"]["resources"]["python_peak_bytes"] > 0
+    row = report["datasets"]["musique"]["policies"]["ner_router"]
+    assert row["query_tokens_per_question"]["llm"]["value"] == 2.5
+    assert seen == list(questions.values()) and len(loaded) == 1
+    assert "NER resources" in table.read_text(encoding="utf-8")
+    assert figure.read_bytes() == b"plot"
