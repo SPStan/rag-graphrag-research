@@ -150,3 +150,24 @@ def test_input_pin_names_match_across_platforms():
     assert pin_by_name({"/srv/store/foo.json": "y"}, "foo.json") == "y"
     with pytest.raises(ValueError, match="ambiguous"):
         pin_by_name({"a/foo.json": "x", "b/foo.json": "y"}, "foo.json")
+
+
+def test_budget_equality_and_rounding_at_both_mixture_endpoints():
+    limit = 0.60 * (1350030 / 300)
+    cost_at_cap = 810018 * (1 / 300)
+    assert cost_at_cap > limit
+    assert budget_status(Tokens(cost_at_cap), limit) == "within"
+    assert budget_status(Tokens(cost_at_cap, False), limit) == "unknown"
+    assert budget_status(Tokens(limit + 1 / 300), limit) == "over"
+
+    pairs = examples()
+    dense, hippo = evaluate(pairs, set()), evaluate(pairs, set(pairs))
+    assert random_at_cost(dense, hippo, Tokens(3.9999999999999996)) == (
+        "matched",
+        dense,
+    )
+    assert random_at_cost(dense, hippo, Tokens(12.000000000000002)) == (
+        "matched",
+        hippo,
+    )
+    assert random_at_cost(dense, hippo, Tokens(12 + 1 / 300)) == ("unreachable", None)

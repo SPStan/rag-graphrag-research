@@ -179,21 +179,31 @@ def random_mixture(dense, hippo, share):
     )
 
 
+def equal_cost(a, b):
+    # Allow only floating-point arithmetic noise, not an operational tolerance.
+    return abs(a - b) <= 4 * max(math.ulp(a), math.ulp(b))
+
+
 def random_at_cost(dense, hippo, target):
     """Return an expected mixture or an explicit reason no value is available."""
     d, h, goal = dense.query.llm.value, hippo.query.llm.value, target.value
     if None in (d, h, goal):
         return "unknown_usage", None
+    if equal_cost(d, h) and equal_cost(goal, d):
+        return "matched", random_mixture(dense, hippo, 0.5)
+    if equal_cost(goal, d):
+        return "matched", dense
+    if equal_cost(goal, h):
+        return "matched", hippo
     if not min(d, h) <= goal <= max(d, h):
         return "unreachable", None
-    share = 0.5 if d == h else (goal - d) / (h - d)
-    return "matched", random_mixture(dense, hippo, share)
+    return "matched", random_mixture(dense, hippo, (goal - d) / (h - d))
 
 
 def budget_status(cost, limit):
     if limit is None:
         return "unknown"
-    if cost.known > limit:
+    if cost.known > limit and not equal_cost(cost.known, limit):
         return "over"
     return "within" if cost.complete else "unknown"
 
