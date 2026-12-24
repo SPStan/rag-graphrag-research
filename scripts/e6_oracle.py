@@ -4,6 +4,7 @@ import argparse
 from dataclasses import dataclass
 from fractions import Fraction
 import hashlib
+import json
 from pathlib import Path
 
 from scripts import e6_cascade as e6
@@ -142,10 +143,14 @@ def summarize_mode(pairs, mode, cap, e6_f1):
     }
 
 
-def build(root):
-    e6_report = cost.read_json(cost.ROOT / "results/summary/e6-cascade.json")
-    if e6_report != e6.build(root):
-        raise ValueError("E6 report differs from replay on pinned real inputs")
+def build(root, e6_report_path=None):
+    path = e6_report_path or cost.ROOT / "results/summary/e6-cascade.json"
+    data = path.read_bytes()
+    e6_report = json.loads(data)
+    expected = e6.build(root)
+    normalized = {"sort_keys": True, "separators": (",", ":"), "allow_nan": False}
+    if json.dumps(e6_report, **normalized) != json.dumps(expected, **normalized):
+        raise ValueError("E6 baseline differs from replay on pinned real inputs")
     datasets = {}
     for ds, e6_rows in e6_report["datasets"].items():
         pairs, _, source = e6.load_pairs(root, ds)
@@ -180,9 +185,7 @@ def build(root):
         "code_sha256_lf": hashlib.sha256(
             Path(__file__).read_text(encoding="utf-8").encode()
         ).hexdigest(),
-        "e6_sha256": hashlib.sha256(
-            (cost.ROOT / "results/summary/e6-cascade.json").read_bytes()
-        ).hexdigest(),
+        "e6_sha256": hashlib.sha256(data).hexdigest(),
         "offline_run_id": e6.digest(
             [
                 hashlib.sha256(
@@ -224,6 +227,7 @@ def plot(report, output):
             ("dense", "Dense", "o", "#555555"),
             ("hippo", "HippoRAG2", "s", "#895630"),
             ("e6_crossfit", "E6", "D", "#aa2849"),
+            ("random_equal_share", "Random at E6 graph share", "^", "#397337"),
             ("random_equal_cost", "Random at E6 cost", "v", "#4c50a4"),
         ):
             estimate = row["policies"][key]
@@ -234,7 +238,7 @@ def plot(report, output):
         if row["random_at_budget"] is not None:
             ax.scatter(
                 *chart_point(row["random_at_budget"]),
-                label="Random at 60% budget",
+                label="Random at 60% of Hippo cost",
                 marker="X",
                 color="#94742f",
                 zorder=4,
@@ -279,8 +283,14 @@ def plot(report, output):
             ylabel="Answer F1 (%)",
         )
         ax.grid(alpha=0.18)
-    handles, labels = axes[0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="outside lower center", ncol=4, fontsize=8)
+    legend = {}
+    for ax in axes:
+        handles, labels = ax.get_legend_handles_labels()
+        for handle, label in zip(handles, labels, strict=True):
+            legend.setdefault(label, handle)
+    fig.legend(
+        legend.values(), legend.keys(), loc="outside lower center", ncol=4, fontsize=8
+    )
     try:
         e6.save_figure(fig, output)
     finally:
@@ -292,9 +302,12 @@ def main(argv=None):
     parser.add_argument("--artifact-root", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--figure", type=Path)
+    parser.add_argument(
+        "--e6-report", type=Path, help="Optional path to the strict E6 baseline JSON"
+    )
     args = parser.parse_args(argv)
     e6.validate_outputs(args.output, args.figure)
-    report = build(args.artifact_root)
+    report = build(args.artifact_root, args.e6_report)
     e6.write_report(report, args.output)
     if args.figure:
         plot(report, args.figure)

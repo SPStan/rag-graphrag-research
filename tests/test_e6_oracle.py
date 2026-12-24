@@ -118,3 +118,57 @@ def test_oracle_cli_refuses_figure_overwrite_and_collision(tmp_path, monkeypatch
     with pytest.raises(FileExistsError):
         e6_oracle.main([*args, "--figure", str(existing)])
     assert not output.exists() and existing.read_bytes() == b"keep"
+
+
+def test_oracle_uses_strict_baseline_exported_alongside_ner(tmp_path, monkeypatch):
+    import hashlib
+    import json
+    import pytest
+    from scripts import e6_cascade as e6, e6_oracle
+
+    questions = {str(i): f"Question_{i} second" for i in range(300)}
+    rows = {qid: {"question": question} for qid, question in questions.items()}
+    dense = Outcome(0, 0, Cost(Tokens(1)))
+    hippo = Outcome(1, 1, Cost(Tokens(4)))
+    pairs = {qid: Pair(dense, hippo) for qid in questions}
+    monkeypatch.setattr(
+        e6, "FOLD_PINS", {"musique": e6.digest(e6.frozen_folds(questions))}
+    )
+    monkeypatch.setattr(
+        e6, "load_pairs", lambda *_: (pairs, rows, {"run_id": "fixture"})
+    )
+    baseline, ner = e6.build_reports(
+        tmp_path, recognize=str.split, ner_metadata={"model_tree_sha256": "fixture"}
+    )
+    file, sidecar, report = [
+        tmp_path / f"{name}.json" for name in ("e6", "ner", "oracle")
+    ]
+    e6.write_report(baseline, file)
+    ner["baseline_sha256"] = hashlib.sha256(file.read_bytes()).hexdigest()
+    e6.write_report(ner, sidecar)
+    assert ner["datasets"]["musique"]["policy"]["f1"] == 1
+
+    args = ["--artifact-root", str(tmp_path), "--output", str(report)]
+    e6_oracle.main([*args, "--e6-report", str(file)])
+    result = json.loads(report.read_bytes())
+    assert result["e6_sha256"] == ner["baseline_sha256"]
+    assert "ner_router" not in result["datasets"]["musique"]["policies"]
+    with pytest.raises(ValueError, match="baseline differs"):
+        e6_oracle.build(tmp_path, sidecar)
+
+    for i, (section, key, value) in enumerate(
+        (
+            ("policies", "e6_crossfit", {"f1": 0.99}),
+            (None, "decision_sha256", "tampered"),
+            ("inputs", "fold_sha256", "tampered"),
+        )
+    ):
+        changed = json.loads(file.read_bytes())
+        target = changed["datasets"]["musique"]
+        if section:
+            target = target[section]
+        target[key] = value
+        invalid = tmp_path / f"invalid-{i}.json"
+        e6.write_report(changed, invalid)
+        with pytest.raises(ValueError, match="baseline differs"):
+            e6_oracle.build(tmp_path, invalid)
