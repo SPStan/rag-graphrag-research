@@ -181,6 +181,10 @@ def ner_report(pairs, questions, recognize):
         "equal_cost_status": status,
         "f1_minus_random_equal_cost": result.f1 - equal_cost.f1 if equal_cost else None,
         "f1_minus_random_equal_share": result.f1 - equal_share.f1,
+        "random_equal_share": report_policy(equal_share, hippo, hippo_cap(pairs)),
+        "random_equal_cost": report_policy(equal_cost, hippo, hippo_cap(pairs))
+        if equal_cost is not None
+        else None,
     }
 
 
@@ -323,14 +327,8 @@ def compare(pairs, signals, folds):
     }
 
 
-def build(root, *, recognize=None, ner_metadata=None):
-    datasets = {}
-    ner = {
-        "status": "pending_approval",
-        "model": "en_core_web_sm 3.8.0",
-        "min_entities": NER_MIN_ENTITIES,
-        **(ner_metadata or {}),
-    }
+def build_reports(root, *, recognize=None, ner_metadata=None):
+    datasets, ner_datasets = {}, {}
     for ds, pin in FOLD_PINS.items():
         pairs, rows, inputs = load_pairs(root, ds)
         questions = {qid: row["question"] for qid, row in rows.items()}
@@ -341,9 +339,7 @@ def build(root, *, recognize=None, ner_metadata=None):
             pairs, {qid: saved_signal(r) for qid, r in rows.items()}, folds
         )
         if recognize is not None:
-            result = ner_report(pairs, questions, recognize)
-            ds_report["policies"]["ner_router"] = result.pop("policy")
-            ds_report["ner"] = result
+            ner_datasets[ds] = ner_report(pairs, questions, recognize)
         datasets[ds] = {
             **ds_report,
             "inputs": {
@@ -358,25 +354,32 @@ def build(root, *, recognize=None, ner_metadata=None):
     cost_code = hashlib.sha256(
         Path(cost.__file__).read_text(encoding="utf-8").encode()
     ).hexdigest()
-    return {
+    baseline = {
         "status": "preliminary",
         "offline_run_id": digest(
-            [
-                code,
-                cost_code,
-                [r["inputs"] for r in datasets.values()],
-                ner.get("model_tree_sha256"),
-                ner.get("spacy_version"),
-            ]
+            [code, cost_code, [r["inputs"] for r in datasets.values()]]
         ),
         "routing_cost_code_sha256_lf": cost_code,
         "protocol_commit": cost.PROTOCOL_COMMIT,
         "signal": e5.VERSION,
         "code_sha256_lf": code,
         "model_requests": 0,
-        "ner": ner,
         "datasets": datasets,
     }
+    if recognize is None:
+        return baseline, None
+    return baseline, {
+        "status": "measured",
+        "model": "en_core_web_sm 3.8.0",
+        "min_entities": NER_MIN_ENTITIES,
+        **ner_metadata,
+        "baseline_run_id": baseline["offline_run_id"],
+        "datasets": ner_datasets,
+    }
+
+
+def build(root):
+    return build_reports(root)[0]
 
 
 def write_report(report, output):
@@ -404,8 +407,16 @@ def save_figure(figure, output):
         figure.savefig(stream, format=output.suffix.lstrip(".") or "png", dpi=160)
 
 
-def write_table(report, output):
-    parts = ["# E6 offline report", "", f"NER status: {report['ner']['status']}", ""]
+def write_table(report, output, *, ner=None):
+    ner_status = "measured" if ner is not None else "not run"
+    parts = ["# E6 offline report", "", f"NER status: {ner_status}", ""]
+    names = {
+        "random_equal_share": "Random at E6 graph share",
+        "random_equal_cost": "Random at E6 cost",
+        "ner_router": "NER-Router",
+        "random_at_ner_share": "Random at NER graph share",
+        "random_at_ner_cost": "Random at NER cost",
+    }
     for dataset, rows in report["datasets"].items():
         parts.extend(
             [
@@ -415,7 +426,15 @@ def write_table(report, output):
                 "|---|---:|---:|---:|---:|---:|",
             ]
         )
-        for name, row in rows["policies"].items():
+        ner_rows = ner["datasets"][dataset] if ner is not None else None
+        policies = dict(rows["policies"])
+        if ner_rows is not None:
+            policies.update(
+                ner_router=ner_rows["policy"],
+                random_at_ner_share=ner_rows["random_equal_share"],
+                random_at_ner_cost=ner_rows["random_equal_cost"],
+            )
+        for name, row in policies.items():
             if row is None:
                 continue
             score = [f"{100 * row[k]:.2f}" for k in ("em", "f1", "graph_share")]
@@ -423,15 +442,17 @@ def write_table(report, output):
                 str(row["query_tokens_per_question"][k]["value"])
                 for k in ("llm", "bge")
             ]
-            parts.append("| " + " | ".join((name, *score, *price)) + " |")
-        if "ner" in rows:
+            parts.append(
+                "| " + " | ".join((names.get(name, name), *score, *price)) + " |"
+            )
+        if ner_rows is not None:
             parts.append("")
             for kind in ("share", "cost"):
-                delta = rows["ner"][f"f1_minus_random_equal_{kind}"]
+                delta = ner_rows[f"f1_minus_random_equal_{kind}"]
                 value = "unavailable" if delta is None else f"{100 * delta:+.2f} pp"
                 parts.append(f"NER minus random at equal {kind}: {value}")
         parts.append("")
-    if report["ner"]["status"] == "measured":
+    if ner is not None:
         parts.extend(
             [
                 "## NER resources",
@@ -440,10 +461,8 @@ def write_table(report, output):
                 "|---|---:|---:|---:|",
             ]
         )
-        stages = [("Model loading", report["ner"]["load_resources"])]
-        stages.extend(
-            (ds, rows["ner"]["resources"]) for ds, rows in report["datasets"].items()
-        )
+        stages = [("Model loading", ner["load_resources"])]
+        stages.extend((ds, rows["resources"]) for ds, rows in ner["datasets"].items())
         for name, profile in stages:
             parts.append(
                 f"| {name} | {profile['cpu_seconds']:.6f} | "
@@ -453,13 +472,13 @@ def write_table(report, output):
         stream.write("\n".join(parts) + "\n")
 
 
-def plot(report, output):
+def plot(report, output, *, ner=None):
     import matplotlib
 
     matplotlib.use("Agg")
     from matplotlib import pyplot as plt
 
-    measured = report["ner"]["status"] == "measured"
+    measured = ner is not None
     fig, axes = plt.subplots(
         2 if measured else 1,
         2,
@@ -485,13 +504,27 @@ def plot(report, output):
             ("dense", "Always Dense", "o", "#484848"),
             ("hippo", "Always HippoRAG2", "s", "#8a532a"),
             ("e6_crossfit", "Selected E6", "D", "#aa2849"),
-            ("random_equal_share", "Random, same share", "^", "#397337"),
-            ("random_equal_cost", "Random, same cost", "v", "#4c50a4"),
-            ("ner_router", "NER-Router", "P", "#8a4997"),
+            ("random_equal_share", "Random at E6 graph share", "^", "#397337"),
+            ("random_equal_cost", "Random at E6 cost", "v", "#4c50a4"),
         ):
             row = rows["policies"].get(key)
             if row:
                 ax.scatter(*xy(row), label=label, marker=marker, color=color, zorder=3)
+        if measured:
+            ner_rows = ner["datasets"][dataset]
+            for key, label, marker, color in (
+                ("policy", "NER-Router", "P", "#8a4997"),
+                ("random_equal_share", "Random at NER graph share", "h", "#aa5c19"),
+                ("random_equal_cost", "Random at NER cost", "X", "#167970"),
+            ):
+                row = ner_rows[key]
+                if (
+                    row is not None
+                    and row["query_tokens_per_question"]["llm"]["value"] is not None
+                ):
+                    ax.scatter(
+                        *xy(row), label=label, marker=marker, color=color, zorder=3
+                    )
         ax.axvline(
             rows["limit"], color="#6e6681", linestyle="--", label="60% of Hippo cost"
         )
@@ -509,10 +542,8 @@ def plot(report, output):
         ax.grid(alpha=0.18)
     if measured:
         labels = ["Load", *report["datasets"]]
-        profiles = [report["ner"]["load_resources"]]
-        profiles.extend(
-            rows["ner"]["resources"] for rows in report["datasets"].values()
-        )
+        profiles = [ner["load_resources"]]
+        profiles.extend(rows["resources"] for rows in ner["datasets"].values())
         axes[1, 0].bar(labels, [p["cpu_seconds"] for p in profiles], color="#377d8a")
         axes[1, 0].set(title="NER process CPU by stage", ylabel="Seconds")
         axes[1, 1].bar(
@@ -521,8 +552,14 @@ def plot(report, output):
             color="#8a4997",
         )
         axes[1, 1].set(title="NER peak Python allocations by stage", ylabel="MiB")
-    handles, labels = quality_axes[0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="outside lower center", ncol=4, fontsize=8)
+    legend = {}
+    for ax in quality_axes:
+        handles, labels = ax.get_legend_handles_labels()
+        for handle, label in zip(handles, labels, strict=True):
+            legend.setdefault(label, handle)
+    fig.legend(
+        legend.values(), legend.keys(), loc="outside lower center", ncol=4, fontsize=8
+    )
     try:
         save_figure(fig, output)
     finally:
@@ -535,31 +572,47 @@ def main(argv=None):
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--figure", type=Path)
     parser.add_argument("--table", type=Path)
+    parser.add_argument(
+        "--ner-output",
+        type=Path,
+        help="Separate NER results linked to the baseline SHA-256",
+    )
     parser.add_argument("--ner-model-dir", type=Path)
     parser.add_argument("--ner-sha256")
     parser.add_argument("--spacy-version")
     args = parser.parse_args(argv)
     ner_args = (args.ner_model_dir, args.ner_sha256, args.spacy_version)
-    if any(ner_args) and not all(ner_args):
-        parser.error("NER requires --ner-model-dir, --ner-sha256 and --spacy-version")
+    requested = (*ner_args, args.ner_output)
+    if any(requested) and not all(requested):
+        parser.error(
+            "NER requires --ner-model-dir, --ner-sha256, --spacy-version and --ner-output"
+        )
     validate_outputs(
-        args.output, args.figure, args.table, protected_root=args.ner_model_dir
+        args.output,
+        args.figure,
+        args.table,
+        args.ner_output,
+        protected_root=args.ner_model_dir,
     )
     recognize = metadata = None
     if args.ner_model_dir is not None:
         recognize, profile = measure(load_ner, *ner_args)
         metadata = {
-            "status": "measured",
             "model_tree_sha256": args.ner_sha256,
             "spacy_version": args.spacy_version,
             "load_resources": profile,
         }
-    report = build(args.artifact_root, recognize=recognize, ner_metadata=metadata)
-    write_report(report, args.output)
+    baseline, ner = build_reports(
+        args.artifact_root, recognize=recognize, ner_metadata=metadata
+    )
+    write_report(baseline, args.output)
+    if ner is not None:
+        ner["baseline_sha256"] = hashlib.sha256(args.output.read_bytes()).hexdigest()
+        write_report(ner, args.ner_output)
     if args.figure:
-        plot(report, args.figure)
+        plot(baseline, args.figure, ner=ner)
     if args.table:
-        write_table(report, args.table)
+        write_table(baseline, args.table, ner=ner)
 
 
 if __name__ == "__main__":

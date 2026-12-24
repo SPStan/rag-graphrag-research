@@ -1,5 +1,5 @@
 {
-  "code_sha256_lf": "57e8f8c8983fb37da46a29d8d8a39b64b2eb1c24ab6646b04ecac7d0ed4affd7",
+  "code_sha256_lf": "f073e04dd31aeb83d77b5f122badf531f5e77ab12560aeeec449d6773b164d7b",
   "datasets": {
     "hotpotqa": {
       "curve": [
@@ -1557,12 +1557,7 @@
     }
   },
   "model_requests": 0,
-  "ner": {
-    "min_entities": 2,
-    "model": "en_core_web_sm 3.8.0",
-    "status": "pending_approval"
-  },
-  "offline_run_id": "5c39d0849c620e4a9b4cc5eb118e48649398035c7b4ffbe2e64a9411116bb8f3",
+  "offline_run_id": "00887e214b0bac822cb47fe5b61605f9a86d682597f5eafcca781dfdf5120079",
   "protocol_commit": "fd1fd102c7d8a9205968bbe0d624a21508963d2b",
   "routing_cost_code_sha256_lf": "a21396d2dde4233580e6af5ae8c69188990e7070306b93614729dd20d0f52e31",
   "signal": "negative-top1-cosine-v1",

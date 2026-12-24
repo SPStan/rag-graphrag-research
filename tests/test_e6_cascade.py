@@ -82,7 +82,9 @@ def test_figure_paths_fail_before_calculation_and_saving_is_exclusive(
     output = tmp_path / "report.json"
     existing = tmp_path / "existing.png"
     existing.write_bytes(b"keep")
-    monkeypatch.setattr(e6, "build", lambda *_a, **_kw: pytest.fail("build ran"))
+    monkeypatch.setattr(
+        e6, "build_reports", lambda *_a, **_kw: pytest.fail("build ran")
+    )
     common = ["--artifact-root", str(tmp_path), "--output", str(output)]
     with pytest.raises(FileExistsError):
         e6.main([*common, "--figure", str(existing)])
@@ -152,8 +154,9 @@ def test_ner_cli_pins_model_and_writes_metrics_resources_and_artifacts(
         tmp_path / name for name in ("out.json", "out.png", "out.md")
     ]
 
-    def plot(report, path):
-        assert report["datasets"]["musique"]["policies"]["ner_router"]["f1"] == 0.5
+    def plot(report, path, *, ner=None):
+        assert "ner_router" not in report["datasets"]["musique"]["policies"]
+        assert ner["datasets"]["musique"]["policy"]["f1"] == 0.5
         e6.save_figure(
             SimpleNamespace(savefig=lambda stream, **_: stream.write(b"plot")), path
         )
@@ -171,7 +174,16 @@ def test_ner_cli_pins_model_and_writes_metrics_resources_and_artifacts(
     ]
     with pytest.raises(SystemExit):
         e6.main([*args, "--ner-model-dir", str(model_dir)])
-    pins = ["--ner-model-dir", str(model_dir), "--ner-sha256", sha, "--spacy-version"]
+    ner_output = tmp_path / "ner.json"
+    pins = [
+        "--ner-model-dir",
+        str(model_dir),
+        "--ner-sha256",
+        sha,
+        "--ner-output",
+        str(ner_output),
+        "--spacy-version",
+    ]
     with pytest.raises(ValueError, match="version pin"):
         e6.main([*args, *pins, "3.8.8"])
     (model_dir / "weights").write_bytes(b"tampered")
@@ -180,13 +192,27 @@ def test_ner_cli_pins_model_and_writes_metrics_resources_and_artifacts(
     (model_dir / "weights").write_bytes(b"fixture")
     assert not loaded and not seen and not output.exists()
     e6.main([*args, *pins, "3.8.9"])
+    import hashlib
+
     report = json.loads(output.read_text(encoding="utf-8"))
-    assert report["ner"]["status"] == "measured"
-    assert report["ner"]["model_tree_sha256"] == sha
-    assert report["ner"]["load_resources"]["cpu_seconds"] >= 0
-    assert report["datasets"]["musique"]["ner"]["resources"]["python_peak_bytes"] > 0
-    row = report["datasets"]["musique"]["policies"]["ner_router"]
-    assert row["query_tokens_per_question"]["llm"]["value"] == 2.5
+    ner = json.loads(ner_output.read_text(encoding="utf-8"))
+    assert report == e6.build(tmp_path)
+    e6.write_report(e6.build(tmp_path), tmp_path / "baseline-only.json")
+    assert output.read_bytes() == (tmp_path / "baseline-only.json").read_bytes()
+    assert ner["status"] == "measured"
+    assert ner["baseline_run_id"] == report["offline_run_id"]
+    assert ner["baseline_sha256"] == hashlib.sha256(output.read_bytes()).hexdigest()
+    assert ner["model_tree_sha256"] == sha
+    assert ner["load_resources"]["cpu_seconds"] >= 0
+    measured = ner["datasets"]["musique"]
+    assert measured["resources"]["python_peak_bytes"] > 0
+    assert measured["policy"]["query_tokens_per_question"]["llm"]["value"] == 2.5
+    assert (
+        measured["random_equal_cost"]["query_tokens_per_question"]["llm"]["value"]
+        == 2.5
+    )
     assert seen == list(questions.values()) and len(loaded) == 1
-    assert "NER resources" in table.read_text(encoding="utf-8")
+    markdown = table.read_text(encoding="utf-8")
+    assert "NER resources" in markdown
+    assert "Random at E6 cost" in markdown and "Random at NER cost" in markdown
     assert figure.read_bytes() == b"plot"
