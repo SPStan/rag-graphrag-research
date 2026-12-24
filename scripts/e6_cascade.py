@@ -4,9 +4,11 @@ import argparse
 import hashlib
 import json
 import math
+import os
 from pathlib import Path
 import re
 import sys
+import tempfile
 import time
 import tracemalloc
 import unicodedata
@@ -143,6 +145,27 @@ def load_ner(directory, expected_sha256, expected_spacy):
 
 
 def process_peak_rss_bytes():
+    if sys.platform == "win32":
+        import ctypes
+        from ctypes import wintypes
+
+        class Counters(ctypes.Structure):
+            _fields_ = [
+                ("size", wintypes.DWORD),
+                ("faults", wintypes.DWORD),
+                ("working_set_peak", ctypes.c_size_t),
+                ("other", ctypes.c_size_t * 7),
+            ]
+
+        kernel = ctypes.WinDLL("kernel32")
+        kernel.GetCurrentProcess.restype = wintypes.HANDLE
+        query = ctypes.WinDLL("psapi").GetProcessMemoryInfo
+        query.argtypes = (wintypes.HANDLE, ctypes.POINTER(Counters), wintypes.DWORD)
+        info = Counters()
+        info.size = ctypes.sizeof(info)
+        if not query(kernel.GetCurrentProcess(), ctypes.byref(info), info.size):
+            return None
+        return info.working_set_peak
     try:
         import resource
     except ImportError:
@@ -167,14 +190,66 @@ def measure(action, *args):
     }
 
 
-def ner_report(pairs, questions, recognize):
-    graph_ids, resources = measure(ner_choices, questions, recognize)
+def record_entities(questions, recognize, folder, config):
+    """Resume only matching, locally persisted question decisions."""
+    folder.mkdir(parents=True, exist_ok=True)
+    if ".cache" not in folder.resolve().parts:
+        raise ValueError("private NER decisions must stay in .cache")
+    decisions, counts, fingerprints = set(), {}, []
+    for qid, text in questions.items():
+        path = folder / (digest(qid) + ".json")
+        binding = {
+            "question_id": qid,
+            "question_sha256": digest(text),
+            "config": config,
+        }
+        if path.exists():
+            row = cost.read_json(path)
+            if any(row[key] != value for key, value in binding.items()):
+                raise ValueError("NER checkpoint differs from frozen inputs")
+        else:
+            start = time.process_time()
+            types = [ent.label_ for ent in recognize(text)]
+            row = {
+                **binding,
+                "cpu_seconds": time.process_time() - start,
+                "types": types,
+                "count": len(types),
+                "route": "hipporag2" if len(types) >= NER_MIN_ENTITIES else "dense",
+            }
+            with tempfile.NamedTemporaryFile(dir=folder, delete=False) as stream:
+                stream.write(json.dumps(row, sort_keys=True).encode())
+            os.link(stream.name, path)
+            Path(stream.name).unlink()
+        count = len(row["types"])
+        use_graph = count >= NER_MIN_ENTITIES
+        if row["count"] != count or row["route"] != (
+            "hipporag2" if use_graph else "dense"
+        ):
+            raise ValueError("NER checkpoint inconsistent")
+        if use_graph:
+            decisions.add(qid)
+        counts[str(count)] = counts.get(str(count), 0) + 1
+        fingerprints.append([qid, digest(row["types"])])
+    return decisions, counts, digest(sorted(fingerprints))
+
+
+def ner_report(pairs, questions, recognize, *, private_dir=None, config=None):
+    if private_dir is None:
+        graph_ids, resources = measure(ner_choices, questions, recognize)
+        stats = {}
+    else:
+        (graph_ids, counts, tree), resources = measure(
+            record_entities, questions, recognize, private_dir, config
+        )
+        stats = {"entity_count_distribution": counts, "types_by_id_sha256": tree}
     dense = cost.evaluate(pairs, set())
     hippo = cost.evaluate(pairs, set(pairs))
     result = cost.evaluate(pairs, graph_ids)
     status, equal_cost = cost.random_at_cost(dense, hippo, result.query.llm)
     equal_share = cost.random_mixture(dense, hippo, result.graph_share)
     return {
+        **stats,
         "policy": report_policy(result, hippo, hippo_cap(pairs)),
         "decision_sha256": digest(sorted(graph_ids)),
         "resources": resources,
@@ -327,7 +402,7 @@ def compare(pairs, signals, folds):
     }
 
 
-def build_reports(root, *, recognize=None, ner_metadata=None):
+def build_reports(root, *, recognize=None, ner_metadata=None, private_dir=None):
     datasets, ner_datasets = {}, {}
     for ds, pin in FOLD_PINS.items():
         pairs, rows, inputs = load_pairs(root, ds)
@@ -339,7 +414,20 @@ def build_reports(root, *, recognize=None, ner_metadata=None):
             pairs, {qid: saved_signal(r) for qid, r in rows.items()}, folds
         )
         if recognize is not None:
-            ner_datasets[ds] = ner_report(pairs, questions, recognize)
+            ner_datasets[ds] = ner_report(
+                pairs,
+                questions,
+                recognize,
+                private_dir=private_dir / ds if private_dir else None,
+                config={
+                    "dataset": ds,
+                    "source": inputs,
+                    "fold_sha256": pin,
+                    "model": ner_metadata.get("model_tree_sha256"),
+                    "spacy": ner_metadata.get("spacy_version"),
+                    "threshold": NER_MIN_ENTITIES,
+                },
+            )
         datasets[ds] = {
             **ds_report,
             "inputs": {
@@ -391,7 +479,9 @@ def write_report(report, output):
 def validate_outputs(*paths, protected_root=None):
     requested = [path for path in paths if path is not None]
     resolved = [path.resolve() for path in requested]
-    if len(set(resolved)) != len(resolved):
+    # Default APFS and Windows often alias case and canonical Unicode variants.
+    keys = {unicodedata.normalize("NFD", str(target)).casefold() for target in resolved}
+    if len(keys) != len(resolved):
         raise ValueError("output paths must be distinct")
     for path, target in zip(requested, resolved, strict=True):
         if protected_root is not None and target.is_relative_to(
@@ -577,6 +667,9 @@ def main(argv=None):
         type=Path,
         help="Separate NER results linked to the baseline SHA-256",
     )
+    parser.add_argument("--ner-private-dir", type=Path)
+    parser.add_argument("--ner-saved", type=Path)
+    parser.add_argument("--ner-saved-sha256")
     parser.add_argument("--ner-model-dir", type=Path)
     parser.add_argument("--ner-sha256")
     parser.add_argument("--spacy-version")
@@ -587,6 +680,13 @@ def main(argv=None):
         parser.error(
             "NER requires --ner-model-dir, --ner-sha256, --spacy-version and --ner-output"
         )
+    if args.ner_private_dir and not args.ner_output:
+        parser.error("private NER checkpoints require explicit NER mode")
+    if args.ner_saved or args.ner_saved_sha256:
+        if not (args.ner_saved and args.ner_saved_sha256) or any(requested):
+            parser.error(
+                "replay requires saved NER JSON and SHA, without model arguments"
+            )
     validate_outputs(
         args.output,
         args.figure,
@@ -603,10 +703,21 @@ def main(argv=None):
             "load_resources": profile,
         }
     baseline, ner = build_reports(
-        args.artifact_root, recognize=recognize, ner_metadata=metadata
+        args.artifact_root,
+        recognize=recognize,
+        ner_metadata=metadata,
+        private_dir=args.ner_private_dir,
     )
+    if args.ner_saved:
+        ner = cost.read_json(args.ner_saved, args.ner_saved_sha256)
+        raw = json.dumps(baseline, indent=2, sort_keys=True, allow_nan=False) + "\n"
+        if (
+            ner["baseline_sha256"] != hashlib.sha256(raw.encode()).hexdigest()
+            or ner["baseline_run_id"] != baseline["offline_run_id"]
+        ):
+            raise ValueError("saved NER baseline mismatch")
     write_report(baseline, args.output)
-    if ner is not None:
+    if args.ner_output:
         ner["baseline_sha256"] = hashlib.sha256(args.output.read_bytes()).hexdigest()
         write_report(ner, args.ner_output)
     if args.figure:

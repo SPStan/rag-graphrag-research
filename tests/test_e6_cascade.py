@@ -216,3 +216,24 @@ def test_ner_cli_pins_model_and_writes_metrics_resources_and_artifacts(
     assert "NER resources" in markdown
     assert "Random at E6 cost" in markdown and "Random at NER cost" in markdown
     assert figure.read_bytes() == b"plot"
+
+
+def test_macos_output_aliases_and_ner_resume(tmp_path):
+    with pytest.raises(ValueError, match="distinct"):
+        e6.validate_outputs(tmp_path / "E6.JSON", tmp_path / "e6.json")
+    with pytest.raises(ValueError, match="distinct"):
+        e6.validate_outputs(tmp_path / "caf\u00e9.png", tmp_path / "cafe\u0301.PNG")
+    calls = []
+
+    def fake(text):
+        calls.append(text)
+        return [SimpleNamespace(label_="ORG") for _ in text.split()]
+
+    directory = tmp_path / ".cache" / "ner"
+    questions = {"a": "one", "b": "one two"}
+    first = e6.record_entities(questions, fake, directory, {"pin": 1})
+    assert first[0] == {"b"} and first[1] == {"1": 1, "2": 1}
+    assert first == e6.record_entities(questions, fake, directory, {"pin": 1})
+    assert len(calls) == 2
+    with pytest.raises(ValueError, match="frozen inputs"):
+        e6.record_entities(questions, fake, directory, {"pin": 2})
