@@ -1,11 +1,14 @@
 # Текущая работа и критерии завершения
 
-## Текущий блок — issue22 и аудит issue45
+## Текущий блок — протокол #46
 
-Показ E1–E5 состоялся. [Отчёт вехи](MILESTONE_REPORT.md) содержит запись
-обсуждения. Руководитель принял объяснение oracle.
-Аудит №45 оформлен в [PR #59](https://github.com/SPStan/rag-graphrag-research/pull/59).
-Фиксация протокола — отдельный этап №46.
+Веха #22 закрыта после показа и принятия oracle. [PR #44](https://github.com/SPStan/rag-graphrag-research/pull/44)
+содержит подтверждённый пересчёт и запись обсуждения. Дополненный аудит
+[PR #59](https://github.com/SPStan/rag-graphrag-research/pull/59) подтвердил
+600 пар настройки и списки кандидатов. Техническая часть аудита принята на 5919cf2.
+[Протокол #46](ROUTER_PROTOCOL.md) на fd1fd10 [принят Александром](https://github.com/SPStan/rag-graphrag-research/pull/60#pullrequestreview-6495607025) для офлайн-ретроспективы на 300 + 300 парах. Александр отдельно разрешил локальный NER и обучение E7 на сохранённых парах. Разрешение передал Елисей, [уточнение к записи](https://github.com/SPStan/rag-graphrag-research/pull/60#pullrequestreview-6508638225). Сравнение #47–49 предварительное. Допуск новых вопросов зависит от
+сводки истории, отдельного решения по выборке и лимиту. Модельные запросы,
+включая пробы и повторы, не согласованы.
 
 **E1 status:** 6/6 indexes completed under the structural protocol; physical known tokens=32601955; cost_complete=False; unknown reserve61588 preserved. Final audit/verify completed; monitoring paused.
 
