@@ -153,3 +153,24 @@ def test_signed_difference_and_branch_cost():
         ["x", "y"],
         ["z"],
     ]
+
+
+def test_observed_support_is_not_transitive():
+    labels = {"a": [1], "b": [1, 2], "c": [2]}
+    assert target.direct_overlap(labels, {"a": 0, "b": 0, "c": 1}) == 2
+    assert len(target.components(labels)[0]) == 3
+
+
+def test_no_writes_inside_snapshot(tmp_path):
+    import pytest
+
+    folder = tmp_path / "private"
+    folder.mkdir()
+    for output, fig in [
+        (folder / "report", None),
+        (tmp_path / "report", folder / "image.png"),
+        (folder.with_name("PRIVATE") / "report", None),
+    ]:
+        with pytest.raises(ValueError, match="outside"):
+            target.publish(folder, output, fig)
+    assert not list(folder.iterdir())

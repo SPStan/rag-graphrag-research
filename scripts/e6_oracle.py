@@ -114,7 +114,7 @@ def summarize_mode(pairs, mode, cap, e6_f1):
     lower_row = cost.evaluate(pairs, lower.graph, mode=mode)
     if not cost.equal_cost(lower_row.query.llm.value, float(lower.cost / n)):
         raise ValueError("oracle cost disagrees with #47")
-    upper_f1 = float(lower.upper_f1_sum / n)
+    upper_f1 = max(lower_row.f1, float(lower.upper_f1_sum / n))
     dense_price = sum(item.dense_cost for item in choices.values())
     at_dense_price = solve(choices, dense_price)
     return {
@@ -304,9 +304,10 @@ def plot(report, output):
                 color="#333333",
                 label="Certified upper bound" if i == 0 else None,
             )
-        ax.axvline(
-            row["limit"], linestyle="--", color="#666666", label="60% of Hippo cost"
-        )
+        if row["limit"] is not None:
+            ax.axvline(
+                row["limit"], linestyle="--", color="#666666", label="60% of Hippo cost"
+            )
         ax.axhline(
             95 * row["policies"]["hippo"]["f1"],
             linestyle="-.",

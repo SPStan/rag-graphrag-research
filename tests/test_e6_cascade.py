@@ -260,3 +260,12 @@ def test_saved_ner_reverse_resource_order():
     del ner["datasets"]["musique"]
     with pytest.raises(ValueError, match="resource dataset"):
         e6.resource_stages(report, ner)
+
+
+def test_casefold_private_and_report(tmp_path):
+    model = tmp_path / ".cache" / "Model"
+    model.mkdir(parents=True)
+    for leaf in ("private", "report.json"):
+        with pytest.raises(ValueError, match="outside"):
+            e6.validate_outputs(model.with_name("MODEL") / leaf, protected_root=model)
+    e6.protect_tree(model, model.with_name("Models"))

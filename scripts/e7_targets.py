@@ -291,6 +291,18 @@ def seal(rows, folds, folder):
     return predictions
 
 
+def direct_overlap(labels, held_fold):
+    if labels.keys() != held_fold.keys() or not all(labels.values()):
+        raise ValueError("invalid support coverage")
+    owners = {}
+    for q, passages in labels.items():
+        for passage in passages:
+            owners.setdefault(passage, set()).add(held_fold[q])
+    return sum(
+        any(len(owners[p]) > 1 for p in passages) for passages in labels.values()
+    )
+
+
 def components(labels):
     parent = {q: q for q in labels}
 
@@ -583,7 +595,37 @@ def plot(report, target):
         plt.close(fig)
 
 
+def overlap_table(folder):
+    lines = [
+        "",
+        "### Shared supporting passages across training and validation",
+        "",
+        "| Dataset | Direct | Mixed component | Total |",
+        "|---|---:|---:|---:|",
+    ]
+    for ds in sorted(e6.FOLD_PINS):
+        labels = cost.read_json(folder / ds / "support.json")
+        pred = cost.read_json(folder / ds / "predictions.json")
+        held = {q: r["fold"] for q, r in pred.items()}
+        direct = direct_overlap(labels, held)
+        linked = sum(
+            len(g) for g in components(labels) if len({held[q] for q in g}) > 1
+        )
+        lines.append(f"| {ds} | {direct} | {linked} | {len(labels)} |")
+    lines.extend(
+        [
+            "",
+            "Direct counts questions sharing a supporting passage with a training question in their outer fold. Mixed components include indirect links. New question IDs do not imply unseen evidence.",
+            "",
+        ]
+    )
+    return "\n".join(lines)
+
+
 def publish(folder, output, figure=None):
+    e6.protect_tree(
+        folder, output.with_suffix(".json"), output.with_suffix(".md"), figure
+    )
     manifest = cost.read_json(folder / "sealed-run.json")
     actual = {
         f.relative_to(folder).as_posix(): hashlib.sha256(f.read_bytes()).hexdigest()
@@ -601,7 +643,7 @@ def publish(folder, output, figure=None):
     }
     save(output.with_suffix(".json"), report)
     table = output.with_suffix(".md")
-    content = markdown(report).encode()
+    content = (markdown(report) + overlap_table(folder)).encode()
     if table.exists() and table.read_bytes() != content:
         raise ValueError("table exists")
     if not table.exists():
@@ -689,6 +731,12 @@ def main(argv=None):
     parser.add_argument("--figure", type=Path)
     parser.add_argument("--fit", action="store_true")
     args = parser.parse_args(argv)
+    e6.protect_tree(
+        args.private,
+        args.output.with_suffix(".json"),
+        args.output.with_suffix(".md"),
+        args.figure,
+    )
     if args.figure:
         e6.validate_outputs(
             args.figure,
