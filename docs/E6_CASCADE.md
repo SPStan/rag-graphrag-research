@@ -74,7 +74,7 @@ MuSiQue 25, 116, 100, 43, 14, 2; HotpotQA 12, 83, 114, 52, 18, 16, 3, 2.
 
 Для восстановления без запуска модели добавить к команде ниже:
 
-    --ner-saved results/summary/e6-ner.json --ner-saved-sha256 5341f5d7bb0d01ce38d736cb573d19c62952c8b104eca9dc8bffe4857523708e
+    --ner-saved results/summary/e6-ner.json --ner-saved-sha256 6f70bb1c09b270833adf71d613a4e0654c9dc559f0223346c898d8fd122e0d70
 
 После согласования CLI принимает распакованную локальную папку с config.cfg,
 meta.json и весами. Закреплённый SHA — SHA-256 компактного JSON-массива пар
@@ -129,4 +129,16 @@ SHA измерений и привязку на момент запуска. П�
 пересборке. Исходный файл доступен через git show 4c8ab5a:results/summary/e6-ner.json.
 Сохранённый JSON позволяет пересобрать таблицу и график без spaCy:
 
-    python -m scripts.e6_cascade --artifact-root "$E2_ARTIFACT_ROOT" --output "$out/check.json" --ner-saved results/summary/e6-ner.json --ner-saved-sha256 5341f5d7bb0d01ce38d736cb573d19c62952c8b104eca9dc8bffe4857523708e --table "$out/check.md" --figure "$out/check.png"
+    python -m scripts.e6_cascade --artifact-root "$E2_ARTIFACT_ROOT" --output "$out/check.json" --ner-saved results/summary/e6-ner.json --ner-saved-sha256 6f70bb1c09b270833adf71d613a4e0654c9dc559f0223346c898d8fd122e0d70 --table "$out/check.md" --figure "$out/check.png"
+
+
+### Повтор после проверки путей в #62
+
+При изменении кода пересобрали baseline из тех же записей E2. Новый ID вычисляется
+функцией build по SHA кода, стоимости и входам в порядке F5341f5d7bb0d01ce38d736cb573d19c62952c8b104eca9dc8bffe4857523708e_PINS. Для отчёта
+NER обновлены только baseline_run_id и baseline_sha256. Пороги, 600 решений,
+профиль ресурсов и весь measurement_origin сохранены. Старый SHA отчёта до
+исправления путей: 5341f5d7bb0d01ce38d736cb573d19c62952c8b104eca9dc8bffe4857523708e. Команда выше проверена без загрузки модели.
+JSON новой сборки и повторного запуска с сохранённым NER совпадают побайтно.
+Markdown и PNG совпали с публикацией. На другой платформе сравнивайте данные
+из JSON и порядок графика, поскольку шрифты и отрисовка могут отличаться.

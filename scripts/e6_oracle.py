@@ -143,7 +143,7 @@ def summarize_mode(pairs, mode, cap, e6_f1):
     }
 
 
-NER_SHA = "5341f5d7bb0d01ce38d736cb573d19c62952c8b104eca9dc8bffe4857523708e"
+NER_SHA = "6f70bb1c09b270833adf71d613a4e0654c9dc559f0223346c898d8fd122e0d70"
 
 
 def measured(path, baseline):
