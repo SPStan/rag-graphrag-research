@@ -189,3 +189,15 @@ def test_measured_ner_bound_to_baseline(tmp_path):
     pinned.write_bytes(pinned.read_bytes() + b" ")
     with pytest.raises(ValueError, match="SHA"):
         e6_oracle.measured(pinned, baseline)
+
+
+def test_exact_certificate_contains_displayed_feasible_mean():
+    def pair(x):
+        outcome = Outcome(1, x, Cost(Tokens(1)))
+        return Pair(outcome, outcome)
+
+    pairs = {str(i): pair(x) for i, x in enumerate([0.1, 0.2, 0.3])}
+    value = summarize_mode(pairs, "direct", 3, 0.0)
+    assert value["exact"]
+    assert value["upper_f1"] >= value["feasible"]["f1"]
+    assert value["f1_gap_to_e6"][1] >= value["f1_gap_to_e6"][0]
