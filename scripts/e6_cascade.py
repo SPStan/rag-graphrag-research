@@ -476,18 +476,39 @@ def write_report(report, output):
         stream.write("\n")
 
 
+def protect_tree(root, *paths):
+    if root is None:
+        return
+
+    def key(path):
+        return tuple(
+            unicodedata.normalize("NFD", part).casefold()
+            for part in path.resolve().parts
+        )
+
+    base = key(root)
+    for path in paths:
+        if path is None:
+            continue
+        if key(path)[: len(base)] == base or any(
+            parent.samefile(root)
+            for parent in (path, *path.parents)
+            if parent.exists() and root.exists()
+        ):
+            raise ValueError(
+                "output paths must stay outside the NER model directory or protected snapshot"
+            )
+
+
 def validate_outputs(*paths, protected_root=None):
+    protect_tree(protected_root, *paths)
     requested = [path for path in paths if path is not None]
     resolved = [path.resolve() for path in requested]
     # Default APFS and Windows often alias case and canonical Unicode variants.
     keys = {unicodedata.normalize("NFD", str(target)).casefold() for target in resolved}
     if len(keys) != len(resolved):
         raise ValueError("output paths must be distinct")
-    for path, target in zip(requested, resolved, strict=True):
-        if protected_root is not None and target.is_relative_to(
-            protected_root.resolve()
-        ):
-            raise ValueError("output paths must stay outside the NER model directory")
+    for path in requested:
         if path.exists() or path.is_symlink():
             raise FileExistsError(f"refusing to overwrite {path}")
 
@@ -697,6 +718,18 @@ def main(argv=None):
             parser.error(
                 "replay requires saved NER JSON and SHA, without model arguments"
             )
+    if args.ner_private_dir:
+        protect_tree(args.ner_model_dir, args.ner_private_dir)
+        if ".cache" not in args.ner_private_dir.resolve().parts:
+            raise ValueError("private NER decisions must stay in .cache")
+        for ds in FOLD_PINS:
+            dest = args.ner_private_dir / ds
+            protect_tree(args.ner_model_dir, dest)
+            if dest.is_symlink() or any(
+                x.is_symlink() or (x.is_file() and x.stat().st_nlink > 1)
+                for x in dest.glob("*.json")
+            ):
+                raise ValueError("unsafe private NER path")
     validate_outputs(
         args.output,
         args.figure,
