@@ -28,6 +28,28 @@ def test_missing_summary_blocks_even_if_lists_exist(tmp_path):
     ],
 )
 def test_both_datasets_must_pass_in_one_audit(tmp_path, defect):
+    summary, pins = clean_audit(tmp_path)
+    row = summary["hotpotqa"]
+    if defect == "missing_dataset":
+        del summary["hotpotqa"]
+    elif defect == "sha":
+        row["candidates_sha256"] = "0" * 64
+    elif defect == "content":
+        (tmp_path / "hotpotqa-candidates.json").write_bytes(b"[]")
+    elif defect == "selected":
+        row["filtering"]["selected"] = 2
+    elif defect == "gaps":
+        row["history"]["gaps"] = {"unreferenced_legacy_journals": 1}
+    elif defect == "history_admission_complete":
+        row["history"][defect] = False
+    else:
+        row["history"]["attempts"][defect] = 1
+    (tmp_path / "summary.json").write_text(json.dumps(summary), encoding="utf-8")
+    with pytest.raises(ValueError):
+        verify(tmp_path, pins)
+
+
+def clean_audit(tmp_path):
     summary, pins = {}, {}
     for ds in ("musique", "hotpotqa"):
         data = json.dumps([ds]).encode()
@@ -50,24 +72,31 @@ def test_both_datasets_must_pass_in_one_audit(tmp_path, defect):
                 },
             },
         }
-    path = tmp_path / "summary.json"
-    path.write_text(json.dumps(summary), encoding="utf-8")
+
+    (tmp_path / "summary.json").write_text(json.dumps(summary), encoding="utf-8")
     verify(tmp_path, pins)
-    row = summary["hotpotqa"]
-    if defect == "missing_dataset":
-        del summary["hotpotqa"]
-    elif defect == "sha":
-        row["candidates_sha256"] = "0" * 64
-    elif defect == "content":
-        (tmp_path / "hotpotqa-candidates.json").write_bytes(b"[]")
-    elif defect == "selected":
-        row["filtering"]["selected"] = 2
-    elif defect == "gaps":
-        row["history"]["gaps"] = {"unreferenced_legacy_journals": 1}
-    elif defect == "history_admission_complete":
-        row["history"][defect] = False
-    else:
-        row["history"]["attempts"][defect] = 1
-    path.write_text(json.dumps(summary), encoding="utf-8")
-    with pytest.raises(ValueError):
-        verify(tmp_path, pins)
+    return summary, pins
+
+
+@pytest.mark.parametrize(
+    "name", ["summary.json", "musique-candidates.json", "hotpotqa-candidates.json"]
+)
+def test_clean_link_cannot_hide_incomplete_audit(tmp_path, name):
+    fresh = tmp_path / "fresh"
+    old = tmp_path / "old"
+    for parent in (fresh, old):
+        parent.mkdir()
+        summary, pins = clean_audit(parent)
+    if name == "summary.json":
+        summary["hotpotqa"]["history"]["history_admission_complete"] = False
+    (fresh / "summary.json").write_text(json.dumps(summary))
+    target = fresh / name
+    target.rename(target.with_suffix(".original"))
+    try:
+        target.symlink_to(old / name)
+    except OSError as err:
+        if getattr(err, "winerror", None) != 1314:
+            raise
+        target.hardlink_to(old / name)
+    with pytest.raises(ValueError, match="original"):
+        verify(fresh, pins)

@@ -3,6 +3,8 @@
 import argparse
 import hashlib
 import json
+import os
+import stat
 from pathlib import Path
 
 EXPECTED = {
@@ -17,9 +19,29 @@ EXPECTED = {
 }
 
 
+def original_file(path):
+    """Inspect the directory entry itself before opening any audit document."""
+    meta = path.lstat()
+    if (
+        not stat.S_ISREG(meta.st_mode)
+        or getattr(meta, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+        or meta.st_nlink != 1
+    ):
+        raise ValueError("use original files in one audit directory")
+    with path.open("rb") as handle:
+        if not os.path.samestat(meta, os.fstat(handle.fileno())):
+            raise ValueError("audit file changed during admission")
+        return handle.read()
+
+
 def verify(directory, expected=EXPECTED):
     """Check one immutable audit directory. No sorting, routing or scoring."""
-    summary = json.loads((directory / "summary.json").read_bytes())
+    if any(
+        d.is_symlink() or (hasattr(d, "is_junction") and d.is_junction())
+        for d in (directory.absolute(), *directory.absolute().parents)
+    ):
+        raise ValueError("use original files in one audit directory")
+    summary = json.loads(original_file(directory / "summary.json"))
     if set(summary) != set(expected):
         raise ValueError("require both datasets from the same audit")
     for dataset, (size, sha) in expected.items():
@@ -43,9 +65,7 @@ def verify(directory, expected=EXPECTED):
         ):
             raise ValueError(f"incomplete or overlapping history: {dataset}")
         path = directory / f"{dataset}-candidates.json"
-        if path.is_symlink():
-            raise ValueError("use original files in one audit directory")
-        content = path.read_bytes()
+        content = original_file(path)
         ids = json.loads(content)
         if (
             row["filtering"]["selected"] != size
