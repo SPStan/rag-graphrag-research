@@ -46,3 +46,12 @@ Means per question. G and Δ in percentage points. Equal-price random uses each 
 | macro | A_Ridge.G | 0.05 | -1.27, 1.43 | -1.35, 1.49 |
 | macro | C_Ridge.f1_margin | -1.55 | -3.79, 0.68 | -3.82, 0.66 |
 | macro | C_Ridge.llm_margin | -31.39 | -153.60, 90.78 | -172.37, 114.48 |
+
+### Shared supporting passages across training and validation
+
+| Dataset | Direct | Mixed component | Total |
+|---|---:|---:|---:|
+| hotpotqa | 2 | 2 | 300 |
+| musique | 161 | 162 | 300 |
+
+Direct counts questions sharing a supporting passage with a training question in their outer fold. Mixed components include indirect links. New question IDs do not imply unseen evidence.

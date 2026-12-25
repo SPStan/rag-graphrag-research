@@ -1,4 +1,5 @@
 {
+  "approval_scope": "offline tuning only, receiver features = ID and text, fixed source threshold; no candidate access",
   "baseline_commit": "7a193988a2f56af8591ae0fec79a03679d71d392",
   "candidate_access": false,
   "cap": [
@@ -6,11 +7,11 @@
     5
   ],
   "code": {
-    "e6_cascade.py": "53bfaea21d761630953bda7a2ec8372710441053b6f59ac8962701b49becec60",
-    "e6_oracle.py": "db9d31cd4ea9835b9b3e39d29d20b212daeb237d8e6d1f39fd1c01ff66c73162",
+    "e6_cascade.py": "1bef1d6964a51f03b155139791c02c28b5140850c131de7f0727739d67ec50fa",
+    "e6_oracle.py": "d04edffe67f64e1862995e8e99178dbd3ba8d3071e9b5fb357d1cd81433aaa9a",
     "e7_ablation_study.py": "baf34aa265406c3be46ce5d7f9beafd617fe033da0ded16a97e8a0c43fada1b5",
-    "e7_targets.py": "77dc8879f38caab17aef5dac2fcf5718a1f7c05a783c5f9ac05bdc5d57664129",
-    "router_ablation.py": "1b0f0bef55de529337f7595d7692921297b0c9c72123b97cbbd56db75c58e0df",
+    "e7_targets.py": "023a62635567b477a0326d1c704d8e5fa229ff511e618d71ccef67b479fe4ea9",
+    "router_ablation.py": "4229513fd12d6d252b45b81f0e206929d212767c34f3bcbe778aa901b6d0b53c",
     "routing_cost.py": "a21396d2dde4233580e6af5ae8c69188990e7070306b93614729dd20d0f52e31"
   },
   "controls": "equal graph share and equal expected source-independent dataset-local token price",
@@ -124,6 +125,7 @@
     "price": "per saved ID; reader on Dense, filter plus reader on Hippo",
     "unknown": "undefined"
   },
+  "external_lock": "e7-study-lock.json",
   "grid": {
     "C_Ridge": [
       10,
@@ -145,7 +147,7 @@
     54,
     39
   ],
-  "lineage_sha256": "5ebe32fe534642aa823e0aa07e187300a064e4d43630df1a626398c0f979ebee",
+  "lineage_sha256": "09a3f0ebb5da1d071ad50b7159751ecad2247155afbcfabe29167e088afcd592",
   "main": "C_Ridge",
   "profile": "offline-preflight",
   "protocol": "fd1fd102c7d8a9205968bbe0d624a21508963d2b",
@@ -163,8 +165,8 @@
     "e7_targets.py": "77dc8879f38caab17aef5dac2fcf5718a1f7c05a783c5f9ac05bdc5d57664129",
     "routing_cost.py": "a21396d2dde4233580e6af5ae8c69188990e7070306b93614729dd20d0f52e31"
   },
-  "transfer": "pending",
-  "transfer_authority": "Alexander; no transfer until a separate decision",
+  "transfer": "source-locked",
+  "transfer_authority": "Alexander via student: both directions on the 300+300 saved tuning pairs after snapshot validation; no new model requests.",
   "unknown": "undefined",
   "versions": {
     "joblib": "1.5.2",

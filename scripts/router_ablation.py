@@ -130,7 +130,7 @@ def preflight(folder, config):
     )
     expect(
         config["main"] == BASE
-        and config["transfer"] == "pending"
+        and config["transfer"] == "source-locked"
         and config["directions"] == [["musique", "hotpotqa"], ["hotpotqa", "musique"]],
         "policy",
     )
@@ -214,7 +214,7 @@ def preflight(folder, config):
     return {
         "preflight": "verified",
         "training": 0,
-        "transfer": "pending",
+        "transfer": "check-only",
         "requests": 0,
     }
 
@@ -622,7 +622,7 @@ def summary(config):
     report = e7.cost.read_json(SUMMARY / "e7-targets.json")
     expect(text_sha(SUMMARY / "e7-targets.json") == config["summary"], "summary drift")
     lines = [
-        "# E7 · #51 — фиксация до проверки переноса",
+        "# E7 · #51 — исходные настройки",
         "",
         "## Сохранённый C_Ridge из #50",
         "",
@@ -666,25 +666,15 @@ def summary(config):
             lines.append(
                 f"| {ds} | {i} | {saved['reg']} | {saved['threshold']} | {saved['attainable']} | {spent:.2f} | {limit:.2f} | {100 * test[BASE + '.share']:.2f} | {same} | {status} |"
             )
-    lines += [
-        "",
-        "## Перенос · ожидается согласование",
-        "",
-        "Численные пороги источников будут выбраны отдельно. Прочерки обозначают отсутствие измерения.",
-        "",
-        "| Источник → приёмник | Метод | Порог | N оценки | Граф, % | LLM | BGE | 60% H | Бюджет | F1 | Случ. той же цены | G |",
-        "|---|---|---:|---:|---:|---:|---:|---:|---|---:|---:|---:|",
-    ]
-    for src, dst in config["directions"]:
-        for name in ARM:
-            lines.append(
-                f"| {src} → {dst} | {name} | — | — | — | — | — | — | ожидается решение | — | — | — |"
-            )
-    lines += [
-        "",
-        "Метки, тексты и списки ID хранятся локально. SHA и версии см. [план](e7-ablation-plan.json). Порог на принимающей стороне не корректируется.",
-        "",
-    ]
+    lines.extend(
+        [
+            "",
+            "## Перенос без повторной настройки",
+            "",
+            "Модели и пороги выбираются только на источнике. Оба направления имеют единый внешний [SHA решений](e7-study-lock.json). Расход и качество на всех вопросах приведены [в таблице](e7-transfer-paired.md).",
+            "",
+        ]
+    )
     return "\n".join(lines)
 
 
@@ -764,7 +754,7 @@ def report_transfer(path, artifact_sha, target):
     return frozen_table(frozen, artifact_sha, target)
 
 
-def intervals(rows, policies, components, replicates=10000):
+def intervals(rows, policies, components, replicates=10000, *, contrasts=None):
     """All policies see the same ID draws. G is recomputed for every draw."""
     import numpy as np
 
@@ -789,7 +779,9 @@ def intervals(rows, policies, components, replicates=10000):
         name: {k: e7.interval(v) for k, v in values.items()}
         for name, values in samples.items()
     }
-    for left, right in ((SUBSET, BASE), (EA, SUBSET), (BASE, EA)):
+    if contrasts is None:
+        contrasts = ((SUBSET, BASE), (EA, SUBSET), (BASE, EA))
+    for left, right in contrasts:
         if left in samples and right in samples:
             result[left + "-" + right] = {
                 k: e7.interval(v - samples[right][k]) for k, v in samples[left].items()
@@ -805,6 +797,7 @@ def main(argv=None):
     config = e7.cost.read_json(SUMMARY / "e7-ablation-plan.json")
     state = preflight(args.snapshot, config)
     if args.table:
+        e7.e6.protect_tree(args.snapshot, args.table)
         expect(
             args.table.suffix.lower() == ".md"
             and not args.table.resolve().is_relative_to(args.snapshot.resolve()),

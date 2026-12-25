@@ -292,7 +292,7 @@ def test_unavailable_when_price_unknown():
 
 def test_saved_final_settings_are_locked():
     cfg = router.e7.cost.read_json(router.SUMMARY / "e7-ablation-plan.json")
-    assert cfg["transfer"] == "pending"
+    assert cfg["transfer"] == "source-locked"
     assert cfg["main"] == router.BASE
     assert cfg["code"]["router_ablation.py"] == router.text_sha(router.HERE)
     assert cfg["summary"] == router.text_sha(router.SUMMARY / "e7-targets.json")
@@ -479,3 +479,144 @@ def test_journal_replacement_and_same_fold_text_cannot_change_reg(fake, tmp_path
     f.write_bytes(router.e7.canonical(row))
     assert router.read_sealed(tmp_path, router.e7.sha(data)) == data
     assert router.e7.sha(row) != data[router.BASE]["frozen"]
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["pairs.json", "support.json", "folds.json", "predictions.json", "config.json"],
+)
+def test_authenticated_private_containers_fail_closed(tmp_path, name):
+    from scripts import e7_locked as lock
+
+    path = tmp_path / name
+    router.e7.save(path, {"q": {"f1": 0.75, "llm": 3000}})
+    pins = {name: router.file_sha(path)}
+    assert lock.authenticated(tmp_path, pins, name)["q"]["llm"] == 3000
+    path.write_bytes(path.read_bytes().replace(b"3000", b"3001"))
+    with pytest.raises(ValueError):
+        lock.authenticated(tmp_path, pins, name)
+
+
+def test_runtime_rejects_unpinned_sklearn(monkeypatch):
+    from scripts import e7_locked as lock
+
+    cfg = router.e7.cost.read_json(lock.PLAN)
+    monkeypatch.setattr(
+        lock.platform, "python_version", lambda: cfg["versions_train"]["python"]
+    )
+    monkeypatch.setattr(
+        lock,
+        "version",
+        lambda k: "1.9.1" if k == "scikit-learn" else cfg["versions"][k],
+    )
+    with pytest.raises(ValueError, match="runtime"):
+        lock.runtime(cfg)
+
+
+def test_one_changed_weight_breaks_global_commitment(tmp_path):
+    from scripts import e7_locked as lock
+
+    for label in ("left-to-right", "right-to-left"):
+        router.e7.save(tmp_path / label / "model.json", {"coef": [1.0]})
+    before = router.e7.sha(lock.inventory(tmp_path))
+    (tmp_path / "right-to-left" / "model.json").write_text("{}")
+    assert router.e7.sha(lock.inventory(tmp_path)) != before
+
+
+def test_external_commitment_precedes_loading_evaluation(tmp_path, monkeypatch):
+    from scripts import e7_locked as lock
+
+    pinfile = tmp_path / "root.json"
+    router.e7.save(pinfile, {"decisions": {"left": "1", "right": "2"}})
+    digest = router.text_sha(pinfile)
+    pinfile.write_bytes(pinfile.read_bytes().replace(b'"2"', b'"3"'))
+    monkeypatch.setattr(
+        lock, "authenticate", lambda folder: pytest.fail("opened before commitment")
+    )
+    with pytest.raises(ValueError, match="digest"):
+        lock.grade(None, None, pinfile, digest, None)
+
+
+def test_global_two_phase_freeze_prevents_receiver_rebinding(
+    tmp_path, monkeypatch, fake
+):
+    # The offline CI environment has no sklearn. No estimator runs in this test.
+    import sys
+    from types import ModuleType
+
+    stub = ModuleType("sklearn.exceptions")
+    stub.ConvergenceWarning = type("ConvergenceWarning", (Warning,), {})
+    monkeypatch.setitem(sys.modules, "sklearn.exceptions", stub)
+    from scripts import e7_locked as lock
+
+    e7 = router.e7
+    cfg = router.e7.cost.read_json(lock.PLAN)
+    cfg["directions"] = [["left", "right"], ["right", "left"]]
+    data = {}
+    for label in ("left", "right"):
+        rows, folds = sample()
+        if label == "right":
+            rows = {str(int(q) + 50): x for q, x in rows.items()}
+            folds = [[str(int(q) + 50) for q in group] for group in folds]
+        for row in rows.values():
+            row["text"] = label + " " + row["text"]
+        data[label] = (rows, folds, [[q] for q in rows])
+    monkeypatch.setattr(lock, "authenticate", lambda path: (cfg, {}, data))
+    monkeypatch.setattr(router, "outcome_pin", lambda _, ds: e7.sha(data[ds][0]))
+
+    def baseline(snapshot, ds, cfg):
+        rows, folds, _ = data[ds]
+        cached = {}
+        configs = []
+        for i, held in enumerate(folds):
+            lab = tmp_path / ds / str(i)
+            decision = router.fit_source(
+                {q: r for q, r in rows.items() if q not in held},
+                folds[:i] + folds[i + 1 :],
+                router.BASE,
+                {q: rows[q]["text"] for q in held},
+                lab,
+            )
+            configs.append(e7.cost.read_json(lab / router.BASE / "selection.json"))
+            for q, entry in decision["decisions"].items():
+                cached[q] = {"fold": i, router.BASE: entry}
+        return cached, configs
+
+    monkeypatch.setattr(router, "saved_control", baseline)
+    monkeypatch.setattr(
+        lock.study,
+        "join_direction",
+        lambda path, pin, rows, groups: router.report_transfer(path, pin, rows),
+    )
+    monkeypatch.setattr(
+        lock.study,
+        "join_nested",
+        lambda path, pin, rows, groups: {
+            "verified": len(router.read_sealed(path, pin))
+        },
+    )
+    monkeypatch.setattr(lock.study, "report", lambda title, sections: title)
+    folder = tmp_path / ".cache" / "sealed"
+    external = tmp_path / "external.json"
+    monkeypatch.setattr(lock, "diagnostics", lambda *args: {})
+    lock.freeze(tmp_path, folder, external)
+    pin = router.text_sha(external)
+    lock.grade(tmp_path, folder, external, pin, tmp_path / "first")
+    assert len(e7.cost.read_json(tmp_path / "first.json")["sections"]) == 4
+    source = folder / "right-to-left" / "binding.json"
+    source.write_bytes(source.read_bytes() + b" ")
+    with pytest.raises(ValueError, match="decisions"):
+        lock.grade(tmp_path, folder, external, pin, tmp_path / "second")
+    assert not (tmp_path / "second.json").exists()
+
+
+def test_pending_plan_cannot_fit_or_grade(monkeypatch, tmp_path):
+    from scripts import e7_locked as lock
+
+    monkeypatch.setattr(lock, "read", lambda p: {"transfer": "pending"})
+    for phase in ("freeze", "grade"):
+        with monkeypatch.context() as mp:
+            mp.setattr(lock, "freeze", lambda *args: pytest.fail("fit before release"))
+            mp.setattr(lock, "grade", lambda *args: pytest.fail("score before release"))
+            with pytest.raises(ValueError, match="authorization"):
+                lock.main([phase, "--snapshot", str(tmp_path)])
