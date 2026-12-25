@@ -1,0 +1,146 @@
+{
+  "baseline_commit": "7a193988a2f56af8591ae0fec79a03679d71d392",
+  "candidate_access": false,
+  "cap": [
+    3,
+    5
+  ],
+  "code": {
+    "e6_cascade.py": "970585ccd38dcba0818f0a0745ca8cb366ca53b823135408651d942a3e09f92f",
+    "e6_oracle.py": "24e8a5728070b2da883ac02d7a0cb7794a1d156ce2f04ef327f04b4c1d1ec2c6",
+    "e7_targets.py": "77dc8879f38caab17aef5dac2fcf5718a1f7c05a783c5f9ac05bdc5d57664129",
+    "router_ablation.py": "c79ffb07706140165235a54f41ec0dae49bb21cdae017c88bd79e477a26e6607",
+    "routing_cost.py": "a21396d2dde4233580e6af5ae8c69188990e7070306b93614729dd20d0f52e31"
+  },
+  "controls": "equal graph share and equal expected source-independent dataset-local token price",
+  "datasets": {
+    "hotpotqa": {
+      "folds": "60befe6e913b3c6f60a2e0efed851db04fd1ed9465788b672cc4d56ce937ce9e",
+      "n": 300,
+      "outer_thresholds_50": [
+        {
+          "reg": "0.1",
+          "threshold": 0.08533476786147288
+        },
+        {
+          "reg": "1",
+          "threshold": 0.12134815011186373
+        },
+        {
+          "reg": "0.1",
+          "threshold": 0.11659027058156073
+        },
+        {
+          "reg": "1",
+          "threshold": 0.07922483929689664
+        },
+        {
+          "reg": "0.1",
+          "threshold": 0.08580475984368569
+        }
+      ],
+      "pairs_file": "2ddbdccd284562c06f98dc57ced3abc10f9cd6c5d1debd12f66dd319c0848c11",
+      "sorted_ids_sha256": "f9114cd54eae9afa63e185fc45c282791ebbd96f01891c0056e70a0e7b5851ae"
+    },
+    "musique": {
+      "folds": "bc54498018e4c04ba2549fe9b761e6d56270301958f50a4ae790f86654d059c3",
+      "n": 300,
+      "outer_thresholds_50": [
+        {
+          "reg": "1",
+          "threshold": 0.10737655000055377
+        },
+        {
+          "reg": "0.1",
+          "threshold": 0.17586747533262526
+        },
+        {
+          "reg": "10",
+          "threshold": 0.1237374813294663
+        },
+        {
+          "reg": "1",
+          "threshold": 0.12398456520346103
+        },
+        {
+          "reg": "0.1",
+          "threshold": 0.11173156249718404
+        }
+      ],
+      "pairs_file": "1583aaec7577342ea5f7c57d4ee01219fbcfa9cfc9cf7f1293b5bee9f6c11f29",
+      "sorted_ids_sha256": "4a4fd6c7b01e39ebf2db7499496fc593eecde97109dd5b433d895101ffe51e59"
+    }
+  },
+  "directions": [
+    [
+      "musique",
+      "hotpotqa"
+    ],
+    [
+      "hotpotqa",
+      "musique"
+    ]
+  ],
+  "grid": {
+    "C_Ridge": [
+      10,
+      1,
+      0.1
+    ],
+    "C_Ridge_EM": [
+      10,
+      1,
+      0.1
+    ],
+    "EA_logit_EM": [
+      0.1,
+      1,
+      10
+    ]
+  },
+  "label_counts_protocol": [
+    54,
+    39
+  ],
+  "main": "C_Ridge",
+  "profile": "offline-preflight",
+  "protocol": "fd1fd102c7d8a9205968bbe0d624a21508963d2b",
+  "protocol_markdown_sha256": "da37e7f326479883dfc44f762f941505abef53ca8b6a6283ae4a82272062731e",
+  "seal": "058f4399e1685bc82753b5f4875cb194f4e819c450cc1878481e5c21c8f14023",
+  "seed": 42,
+  "sharing": "exclude source NFKC+casefold duplicate groups before folds",
+  "source_folds": 5,
+  "summary": "7c5c8e0754c16a038e12e2751e6db186a3d7d68b21165bb1615e288bfa9de358",
+  "thresholds": "strict >; source OOF only; inverted_cdf q=0:5:100 + dense/hippo",
+  "transfer": "pending",
+  "transfer_authority": "Alexander; no transfer until a separate decision",
+  "unknown": "undefined",
+  "versions": {
+    "joblib": "1.5.2",
+    "numpy": "2.2.6",
+    "scikit-learn": "1.7.2",
+    "scipy": "1.15.3",
+    "threadpoolctl": "3.6.0"
+  },
+  "versions_train": {
+    "features": {
+      "lowercase": false,
+      "max_features": 10000,
+      "min_df": 2,
+      "ngram_range": [
+        1,
+        2
+      ],
+      "norm": "l2",
+      "sublinear_tf": true,
+      "token_pattern": "(?u)\\b\\w\\w+\\b"
+    },
+    "python": "3.12.6",
+    "seed": 42,
+    "solver": {
+      "fit_intercept": true,
+      "max_iter": 10000,
+      "tol": 1e-06
+    }
+  }
+}
