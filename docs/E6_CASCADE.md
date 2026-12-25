@@ -74,7 +74,7 @@ MuSiQue 25, 116, 100, 43, 14, 2; HotpotQA 12, 83, 114, 52, 18, 16, 3, 2.
 
 Для восстановления без запуска модели добавить к команде ниже:
 
-    --ner-saved results/summary/e6-ner.json --ner-saved-sha256 61b8dc55b67524d3320a616400cddafe8baa11022341e9ea85236f01da093d9d
+    --ner-saved results/summary/e6-ner.json --ner-saved-sha256 5341f5d7bb0d01ce38d736cb573d19c62952c8b104eca9dc8bffe4857523708e
 
 После согласования CLI принимает распакованную локальную папку с config.cfg,
 meta.json и весами. Закреплённый SHA — SHA-256 компактного JSON-массива пар
@@ -118,3 +118,15 @@ E6 и по доле и цене NER. График с NER также показы
 решений, версии расчёта и ID пересчёта. Проверки —
 `python -m pytest -q tests/test_e6_cascade.py tests/test_routing_cost.py`.
 Фактические активные часы студента не замерялись.
+
+## Сверка сохранённых ресурсов
+
+При восстановлении JSON порядок ключей алфавитный. Для таблицы и двух нижних
+панелей берём ресурсы по имени набора в порядке базового отчёта. В версии
+4c8ab5a подписи CPU и памяти на графике были переставлены. Качество и
+измерения прежние. Поле measurement_origin в e6-ner.json хранит версию кода,
+SHA измерений и привязку на момент запуска. Поля baseline относятся к текущей
+пересборке. Исходный файл доступен через git show 4c8ab5a:results/summary/e6-ner.json.
+Сохранённый JSON позволяет пересобрать таблицу и график без spaCy:
+
+    python -m scripts.e6_cascade --artifact-root "$E2_ARTIFACT_ROOT" --output "$out/check.json" --ner-saved results/summary/e6-ner.json --ner-saved-sha256 5341f5d7bb0d01ce38d736cb573d19c62952c8b104eca9dc8bffe4857523708e --table "$out/check.md" --figure "$out/check.png"
