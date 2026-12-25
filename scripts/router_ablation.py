@@ -30,6 +30,63 @@ def expect(ok, reason):
         raise ValueError(reason)
 
 
+def verify_history(config, report):
+    lineage = SUMMARY / "e7-replay-pins.json"
+    expect(text_sha(lineage) == config["lineage_sha256"], "replay pins drift")
+    pins = e7.cost.read_json(lineage)
+    expect(
+        pins["original_commit"] == config["baseline_commit"]
+        and pins["training_snapshot"] == config["seal"]
+        and pins["report_parent"] == config["reported_on"]
+        and pins["training"] == 0
+        and pins["post"] == 0
+        and pins["measurements_equal"]
+        and pins["metrics_equal"],
+        "replay binding",
+    )
+    for key, value in report["config"]["sources"].items():
+        filename = ("e7_targets" if key == "e7" else key.split(".")[-1]) + ".py"
+        rel = "scripts/" + filename
+        expect(
+            value == pins["initial"][rel] == config["training_sources"][filename]
+            and pins["current"][rel]
+            == config["code"][filename]
+            == text_sha(HERE.parent / filename),
+            "historical/current script mismatch",
+        )
+    for file, h in pins["current"].items():
+        if file.startswith("results/"):
+            expect(
+                file
+                in {
+                    "results/summary/" + n + ".json"
+                    for n in (
+                        "e6-cascade",
+                        "e6-oracle",
+                        "e6-ner",
+                        "e7-targets",
+                        "routing-cost",
+                    )
+                }
+                and text_sha(e7.cost.ROOT / file) == h,
+                "published input drift",
+            )
+    expect(
+        set(pins["current"]) == set(pins["initial"]) and len(pins["current"]) == 9,
+        "pin coverage",
+    )
+
+
+def outcome_pin(config, dataset):
+    """Receive this immutable commitment, not the outcome rows, before routing."""
+    expect(dataset in config["datasets"], "dataset")
+    baseline = e7.cost.read_json(SUMMARY / "e7-targets.json")
+    expect(text_sha(SUMMARY / "e7-targets.json") == config["summary"], "summary drift")
+    pin = baseline["config"]["inputs"][dataset]["pairs_sha256"]
+    expect(pin == config["datasets"][dataset]["pairs_sha256"], "target pin drift")
+    return pin
+
+
 def preflight(folder, config):
     """Authenticate saved tuning ID lists, never open the pairs or read answers."""
     e7_summary = SUMMARY / "e7-targets.json"
@@ -49,11 +106,7 @@ def preflight(folder, config):
         and e7.SOLVER == config["versions_train"]["solver"],
         "binding changed",
     )
-    for key, value in report["config"]["sources"].items():
-        # E6 and Oracle are presentation replays on a different revision.
-        if key == "e7":
-            expect(text_sha(Path(e7.__file__)) == value, "target script drift")
-
+    verify_history(config, report)
     seal = e7.cost.read_json(folder / "sealed-run.json")
     expect(
         e7.sha(seal) == config["seal"] == report["snapshot_sha256"], "snapshot drift"
@@ -82,6 +135,20 @@ def preflight(folder, config):
         "policy",
     )
     expect(set(config["datasets"]) == set(e7.e6.FOLD_PINS), "dataset")
+    expect(
+        sorted(config["code"])
+        == sorted(
+            [
+                "e7_targets.py",
+                "e6_cascade.py",
+                "routing_cost.py",
+                "e6_oracle.py",
+                "router_ablation.py",
+                "e7_ablation_study.py",
+            ]
+        ),
+        "locked script list",
+    )
     for name, pin in config["code"].items():
         expect(name == Path(name).name and name.endswith(".py"), "unsafe path")
         expect(text_sha(HERE.parent / name) == pin, "code drift")
@@ -110,6 +177,10 @@ def preflight(folder, config):
             "split drift",
         )
         expect(file_sha(checked("pairs.json")) == entry["pairs_file"], "pair pin")
+        expect(
+            outcome_pin(config, ds) == report["config"]["inputs"][ds]["pairs_sha256"],
+            "target commitment",
+        )
         saved = e7.cost.read_json(checked("predictions.json"))
         expect(
             set(ids) == saved.keys()
@@ -117,7 +188,15 @@ def preflight(folder, config):
             "saved decisions",
         )
         for i, g in enumerate(groups):
-            choice = e7.cost.read_json(checked(f"{i}/selection.json"))[BASE]["choice"]
+            saved_selection = e7.cost.read_json(checked(f"{i}/selection.json"))[BASE]
+            choice = saved_selection["choice"]
+            original_choice = report["datasets"][ds]["folds"][i]["choices"][BASE]
+            expect(
+                dict(choice, attainable=saved_selection["attainable"])
+                == original_choice
+                and saved_selection["attainable"] is entry["attainable_by_fold"][i],
+                "fold decision drift",
+            )
             expect(
                 {f: choice[f] for f in ("reg", "threshold")}
                 == entry["outer_thresholds_50"][i],
@@ -191,6 +270,18 @@ def fit_source(rows, folds, arm, texts, folder):
     values = e7.GRID[spec]
     folder = folder / arm
     scores = {str(c): {} for c in values}
+    expect(
+        all(
+            type(r[k]["llm"]) is int
+            and r[k]["llm"] >= 0
+            or type(r[k]["llm"]) is float
+            and r[k]["llm"] >= 0
+            and r[k]["llm"].is_integer()
+            for r in rows.values()
+            for k in ("dense", "hippo")
+        ),
+        "incomplete source price",
+    )
     training = subset(rows, arm)
     counts = []
     for j, held in enumerate(folds):
@@ -257,8 +348,14 @@ def route(scores, threshold):
     return {q: dict(score=s, graph=e7.gate(s, threshold)) for q, s in scores.items()}
 
 
-def prepare_direction(rows, folds, texts, folder):
+def prepare_direction(rows, folds, texts, folder, *, pairs_sha256):
     """Exclude text overlap before creating source-only validation forecasts."""
+    expect(
+        isinstance(pairs_sha256, str)
+        and len(pairs_sha256) == 64
+        and all(c in "0123456789abcdef" for c in pairs_sha256),
+        "expected outcome digest",
+    )
     groups_ok(rows, folds)
     collisions = {e7.normalize(t) for t in texts.values()}
     source = {
@@ -278,6 +375,7 @@ def prepare_direction(rows, folds, texts, folder):
         and all(isinstance(t, str) and e7.normalize(t) for t in texts.values()),
         "source CV",
     )
+    binding["target_pairs_sha256"] = pairs_sha256
     binding["script_sha256"] = text_sha(HERE)
     binding["e7_sha256"] = text_sha(Path(e7.__file__))
     binding["excluded_sha256"] = e7.sha(sorted(rows.keys() - source.keys()))
@@ -291,28 +389,79 @@ def prepare_direction(rows, folds, texts, folder):
             }
             for m in ARM
         }
+        for r in invalid.values():
+            r["target_pairs_sha256"] = pairs_sha256
         e7.save(folder / "all-sealed.json", invalid)
         return invalid
     groups_ok(source, blocks)
     results = {m: fit_source(source, blocks, m, texts, folder) for m in ARM}
+    for row in results.values():
+        row["target_pairs_sha256"] = pairs_sha256
     e7.save(folder / "all-sealed.json", results)
     return results
 
 
-def nested(rows, folds, cached, folder):
+def saved_control(folder, ds, plan):
+    """Read the sealed #50 OOF control only after checking the external snapshot."""
+    preflight(folder, plan)
+    expect(ds in plan["datasets"], "unapproved source")
+    # Fold selection and attainability must come from the same immutable file.
+    manifest = e7.cost.read_json(folder / "sealed-run.json")
+    expect(e7.sha(manifest) == plan["seal"], "seal drift")
+
+    def read(name):
+        return e7.cost.read_json(folder / ds / name, manifest["files"][ds + "/" + name])
+
+    return read("predictions.json"), [
+        read(f"{i}/selection.json")[BASE] for i in range(5)
+    ]
+
+
+def restore_choice(selection, decisions):
+    choice = selection["choice"]
+    threshold = choice["threshold"]
+    reg = choice["reg"]
+    feasible = selection["attainable"]
+    expect(
+        isinstance(feasible, bool)
+        and type(reg) in (str, int, float)
+        and float(reg) in e7.GRID[BASE]
+        and (
+            threshold in ("dense", "hippo")
+            or (type(threshold) in (float, int) and math.isfinite(threshold))
+        )
+        and (feasible or threshold == "dense"),
+        "bad #50 selection",
+    )
+    expect(
+        route({q: row["score"] for q, row in decisions.items()}, threshold)
+        == decisions,
+        "old route changed",
+    )
+    return {"reg": reg, "threshold": threshold, "attainable": feasible}
+
+
+def nested(rows, folds, cached, folder, *, selections):
     """Reuse #50 decisions for the same-ID full-pair control without refitting."""
     groups_ok(rows, folds)
     expect(len(folds) == 5 and rows.keys() == cached.keys(), "OOF input")
+    expect(len(selections) == 5, "five saved choices required")
     decisions = []
     for i, held in enumerate(folds):
         train = {q: r for q, r in rows.items() if q not in held}
         texts = {q: rows[q]["text"] for q in held}
         expect(all(cached[q]["fold"] == i for q in held), "reused test mismatch")
+        frozen_held = {q: cached[q][BASE] for q in held}
+        params = restore_choice(selections[i], frozen_held)
         held_results = {
             BASE: {
                 "status": "sealed",
                 "eligible": len(train),
-                "decisions": {q: cached[q][BASE] for q in held},
+                "available_by_fold": [
+                    len(train) - len(g) for j, g in enumerate(folds) if j != i
+                ],
+                "decisions": frozen_held,
+                **params,
             }
         }
         for method in (SUBSET, EA):
@@ -401,6 +550,12 @@ def paired(ids, rows, choices):
             value.update(
                 price_share=share, random_at_cost=random, G=policy["f1"] - random
             )
+    value["budget_llm"] = None if b is None else 0.6 * b
+    value["failure_count"] = sum(
+        rows[q]["hippo" if choices[q]["graph"] else "dense"].get("status", "completed")
+        != "completed"
+        for q in ids
+    )
     return value
 
 
@@ -427,8 +582,24 @@ def read_sealed(folder, pin):
 
 def save_selection_table(folder, folds, policies):
     records = []
+    expect(len(policies) == len(folds), "table coverage")
     for i, arms in enumerate(policies):
+        expect(set(arms) == set(ARM), "missing arm")
         for m, row in arms.items():
+            if row["status"] == "sealed":
+                expect(
+                    all(f in row for f in ("reg", "threshold", "attainable")),
+                    "missing choice",
+                )
+                expect(set(row["decisions"]) == set(folds[i]), "wrong held block")
+                restore_choice(
+                    {"choice": row, "attainable": row["attainable"]}, row["decisions"]
+                )
+            else:
+                expect(
+                    m != BASE and row["status"] == "unavailable",
+                    "unexpected model status",
+                )
             records.append(
                 dict(
                     fold=i,
@@ -439,6 +610,7 @@ def save_selection_table(folder, folds, policies):
                     available=row.get("available_by_fold"),
                     reg=row.get("reg"),
                     feasible=row.get("attainable"),
+                    attainable=row.get("attainable"),
                     status=row["status"],
                 )
             )
@@ -475,6 +647,27 @@ def summary(config):
         )
     lines += [
         "",
+        "### Внешние решения #50 на проверке",
+        "",
+        "| Выборка | Фолд | reg | threshold | attainable | Фактически LLM | 60% H | Граф, % | Доля случайной смеси той же цены | Статус |",
+        "|---|---:|---:|---:|---|---:|---:|---:|---:|---|",
+    ]
+    for ds, dataset in report["datasets"].items():
+        if ds not in config["datasets"]:
+            continue
+        for i, f in enumerate(dataset["folds"]):
+            saved = f["choices"][BASE]
+            test = f["test"]
+            limit = 0.60 * test["hippo.llm"]
+            spent = test[BASE + ".llm"]
+            p = test[BASE + ".random_share_for_cost"]
+            status = "превышен" if spent > limit else "в пределах"
+            same = "недоступна" if p is None else f"{p:.6f}"
+            lines.append(
+                f"| {ds} | {i} | {saved['reg']} | {saved['threshold']} | {saved['attainable']} | {spent:.2f} | {limit:.2f} | {100 * test[BASE + '.share']:.2f} | {same} | {status} |"
+            )
+    lines += [
+        "",
         "## Перенос · ожидается согласование",
         "",
         "Численные пороги источников будут выбраны отдельно. Прочерки обозначают отсутствие измерения.",
@@ -499,6 +692,13 @@ def frozen_table(routes, snapshot_hash, outcomes):
     """Accessible only after the private routes were sealed. No optimization here."""
     verify = e7.sha(routes)
     expect(verify == snapshot_hash and set(routes) == set(ARM), "seal differs")
+    expect(
+        all(
+            model["target_pairs_sha256"] == e7.sha(outcomes)
+            for model in routes.values()
+        ),
+        "snapshot outcome drift",
+    )
     stats = {}
     for arm, result in routes.items():
         if result["status"] == "unavailable":
@@ -529,6 +729,20 @@ def report_transfer(path, artifact_sha, target):
         and all(v["status"] in ("unavailable", "sealed") for v in frozen.values()),
         "seal all methods",
     )
+    # The trusted digest was published by #50. It must never be derived from
+    # the evaluation argument during dispatch. All routes are sealed at this point.
+    trusted = e7.cost.read_json(path / "binding.json")
+    expect(
+        e7.sha({q: r["text"] for q, r in target.items()})
+        == trusted["target_text_sha256"],
+        "model or text changed",
+    )
+    approved = trusted["target_pairs_sha256"]
+    expect(
+        all(v["target_pairs_sha256"] == approved for v in frozen.values())
+        and e7.sha(target) == approved,
+        "target snapshot differs",
+    )
     for arm, model in frozen.items():
         if model["status"] == "unavailable":
             continue
@@ -537,6 +751,8 @@ def report_transfer(path, artifact_sha, target):
             e7.sha(trained) == model["frozen"]
             and trained["selection"]["threshold"] == model["threshold"]
             and trained["selection"]["reg"] == model["reg"]
+            and trained["attainable"] is model["attainable"]
+            and trained["policy"] == arm
             and trained["target_text_sha"]
             == e7.sha({q: v["text"] for q, v in target.items()}),
             "model or text changed",
@@ -558,7 +774,7 @@ def intervals(rows, policies, components, replicates=10000):
     expect(
         all(components) and sorted(q for g in components for q in g) == ids, "partition"
     )
-    groups = [[number[q] for q in g] for g in components]
+    groups = sorted(sorted(number[q] for q in g) for g in components)
     samples = {}
     for arm, predictions in policies.items():
         paired(ids, rows, predictions)

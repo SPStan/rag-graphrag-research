@@ -74,12 +74,38 @@ def test_composition_and_signed_targets():
 def test_nested_full_validation_and_held_costs(tmp_path, fake):
     rows, folds = sample()
     cached = {
-        q: {"fold": j, router.BASE: {"graph": False}}
+        q: {"fold": j, router.BASE: {"score": 0.0, "graph": False}}
         for j, g in enumerate(folds)
         for q in g
     }
-    before = router.nested(rows, folds, cached, tmp_path / "first")
+    selections = [
+        {
+            "choice": {
+                "reg": str([1, 0.1, 10, 1, 10][i]),
+                "threshold": "dense" if i == 3 else i / 10,
+            },
+            "attainable": i != 3,
+        }
+        for i in range(5)
+    ]
+    before = router.nested(
+        rows, folds, cached, tmp_path / "first", selections=selections
+    )
+    records = router.e7.cost.read_json(tmp_path / "first/thresholds.json")
+    baseline = [r for r in records if r["method"] == router.BASE]
+    assert len(baseline) == 5
+    for i, ref in enumerate(selections):
+        for src in [before[i][router.BASE], baseline[i]]:
+            assert src["reg"] == ref["choice"]["reg"]
+            assert src["threshold"] == ref["choice"]["threshold"]
+            assert src["attainable"] is ref["attainable"]
+        assert baseline[i]["feasible"] is ref["attainable"]
+    bad = copy.deepcopy(selections)
+    bad[0]["choice"]["threshold"] = "hippo"
+    with pytest.raises(ValueError, match="old route"):
+        router.nested(rows, folds, cached, tmp_path / "bad", selections=bad)
     assert len(fake) == 50
+    assert before[0][router.BASE]["available_by_fold"] == [9] * 4
     for arm in (router.SUBSET, router.EA):
         assert len(before[0][arm]["decisions"]) == 3
         assert before[0][arm]["available_by_fold"] == [6] * 4
@@ -89,7 +115,9 @@ def test_nested_full_validation_and_held_costs(tmp_path, fake):
     for q in folds[0]:
         for method in ("dense", "hippo"):
             changed[q][method].update(em=0, f1=0.15, llm=700)
-    after = router.nested(changed, folds, cached, tmp_path / "second")
+    after = router.nested(
+        changed, folds, cached, tmp_path / "second", selections=selections
+    )
     assert before[0] == after[0]
     assert not set(folds[0]) & set().union(*(t for t, _ in fake[:10]))
 
@@ -97,7 +125,9 @@ def test_nested_full_validation_and_held_costs(tmp_path, fake):
 def test_frozen_source_both_directions(tmp_path, fake):
     rows, folds = sample()
     texts = {"other": "SOURCE TOPIC 0", "novel": "Target topic 8"}
-    result = router.prepare_direction(rows, folds, texts, tmp_path / "direct")
+    result = router.prepare_direction(
+        rows, folds, texts, tmp_path / "direct", pairs_sha256="f" * 64
+    )
     assert all("0" not in t for t, _ in fake)
     for arm, quality in result.items():
         assert quality["decisions"].keys() == texts.keys()
@@ -108,7 +138,11 @@ def test_frozen_source_both_directions(tmp_path, fake):
             0, quality["threshold"]
         )
     other = router.prepare_direction(
-        rows, folds, dict(reversed(list(texts.items()))), tmp_path / "permuted"
+        rows,
+        folds,
+        dict(reversed(list(texts.items()))),
+        tmp_path / "permuted",
+        pairs_sha256="f" * 64,
     )
     assert result == other
     assert not router.route({"tie": 0.25}, 0.25)["tie"]["graph"]
@@ -185,7 +219,9 @@ def test_two_phase_join_and_paired_interval(tmp_path, fake):
     target = {str(100 + int(q)): r for q, r in subject.items()}
     with pytest.raises(FileNotFoundError):
         router.report_transfer(tmp_path, "not-yet", {})
-    sealed = router.prepare_direction(rows, folds, remap, tmp_path)
+    sealed = router.prepare_direction(
+        rows, folds, remap, tmp_path, pairs_sha256=router.e7.sha(target)
+    )
     pin = router.e7.sha(sealed)
     result = router.report_transfer(tmp_path, pin, target)
     assert all(r["n"] == 15 for r in result.values())
@@ -209,11 +245,13 @@ def test_two_phase_join_and_paired_interval(tmp_path, fake):
 def test_held_out_label_changes_never_change_frozen_route(tmp_path, fake):
     rows, folds = sample()
     texts = {"q": "receiving side 3"}
-    policy = router.prepare_direction(rows, folds, texts, tmp_path)
+    policy = router.prepare_direction(
+        rows, folds, texts, tmp_path, pairs_sha256="f" * 64
+    )
     decisions = policy[router.BASE]["decisions"]
     rows["0"]["hippo"]["llm"] = 99999
     with pytest.raises(ValueError, match="checkpoint"):
-        router.prepare_direction(rows, folds, texts, tmp_path)
+        router.prepare_direction(rows, folds, texts, tmp_path, pairs_sha256="f" * 64)
     assert (
         router.e7.cost.read_json(tmp_path / router.BASE / "decisions.json") == decisions
     )
@@ -234,7 +272,9 @@ def test_no_bypass_snapshot(tmp_path, monkeypatch):
 def test_empty_source_fold_not_resampled(tmp_path, fake):
     rows, folds = sample()
     texts = {"copy" + q: rows[q]["text"] for q in folds[0]}
-    policies = router.prepare_direction(rows, folds, texts, tmp_path)
+    policies = router.prepare_direction(
+        rows, folds, texts, tmp_path, pairs_sha256="f" * 64
+    )
     assert not fake
     assert all(model["status"] == "unavailable" for model in policies.values())
 
@@ -259,3 +299,183 @@ def test_saved_final_settings_are_locked():
     assert router.summary(cfg) == (router.SUMMARY / "e7-transfer.md").read_text(
         encoding="utf8"
     )
+
+
+@pytest.mark.parametrize(
+    ("branch", "name", "value"),
+    [
+        ("dense", "f1", 0.38),
+        ("hippo", "em", 1),
+        ("hippo", "llm", 123),
+        ("dense", "llm", None),
+        ("dense", "bge", 31),
+        ("hippo", "usage", {"reader": {"prompt_tokens": 81}}),
+        ("hippo", "run_id", "different-run"),
+        ("dense", "status", "attempted_failed"),
+        ("dense", "recall", 0.4),
+    ],
+)
+def test_reject_metric_or_cost_swap_even_with_unchanged_question_and_ids(
+    tmp_path, fake, branch, name, value
+):
+    source, blocks = sample()
+    receiver = {
+        "recv-" + q: dict(r, text="Receiving synthetic " + q)
+        for q, r in copy.deepcopy(source).items()
+    }
+    texts = {q: r["text"] for q, r in receiver.items()}
+    decisions = router.prepare_direction(
+        source, blocks, texts, tmp_path, pairs_sha256=router.e7.sha(receiver)
+    )
+    pin = router.e7.sha(decisions)
+    before = copy.deepcopy(decisions)
+    changed = copy.deepcopy(receiver)
+    changed["recv-0"][branch][name] = value
+    assert texts == {q: r["text"] for q, r in changed.items()}
+    with pytest.raises(ValueError, match="target snapshot"):
+        router.report_transfer(tmp_path, pin, changed)
+    assert router.read_sealed(tmp_path, pin) == before
+    assert router.report_transfer(tmp_path, pin, receiver)[router.BASE]["n"] == len(
+        receiver
+    )
+
+
+@pytest.mark.parametrize("kind", ["rename", "delete", "extra", "shuffle"])
+def test_pin_covers_whole_id_binding(tmp_path, fake, kind):
+    source, groups = sample()
+    receiver = {"receiving-" + q: dict(r, text="Test " + q) for q, r in source.items()}
+    expect = router.e7.sha(receiver)
+    decisions = router.prepare_direction(
+        source,
+        groups,
+        {q: r["text"] for q, r in receiver.items()},
+        tmp_path,
+        pairs_sha256=expect,
+    )
+    pin = router.e7.sha(decisions)
+    if kind == "shuffle":
+        reverse = dict(reversed(list(receiver.items())))
+        assert router.report_transfer(
+            tmp_path, pin, receiver
+        ) == router.report_transfer(tmp_path, pin, reverse)
+        return
+    if kind == "delete":
+        receiver.pop("receiving-3")
+    if kind == "rename":
+        receiver["new"] = receiver.pop("receiving-3")
+    if kind == "extra":
+        receiver["extra"] = receiver["receiving-1"]
+    with pytest.raises(ValueError, match="text changed"):
+        router.report_transfer(tmp_path, pin, receiver)
+
+
+def test_source_only_change_of_receiver_budget(tmp_path, fake):
+    source, groups = sample()
+    receiver = {
+        "recv-" + q: dict(r, text="Receiving entity " + q)
+        for q, r in copy.deepcopy(source).items()
+    }
+    texts = {q: r["text"] for q, r in receiver.items()}
+    first = router.prepare_direction(
+        source, groups, texts, tmp_path / "lo", pairs_sha256=router.e7.sha(receiver)
+    )
+    for r in receiver.values():
+        r["dense"]["llm"] = 9999
+        r["hippo"]["f1"] = 0
+    second = router.prepare_direction(
+        source, groups, texts, tmp_path / "hi", pairs_sha256=router.e7.sha(receiver)
+    )
+    results = router.report_transfer(tmp_path / "hi", router.e7.sha(second), receiver)
+    for m in router.ARM:
+        assert first[m]["decisions"] == second[m]["decisions"]
+        assert first[m]["frozen"] == second[m]["frozen"]
+        assert first[m]["threshold"] == second[m]["threshold"]
+        assert results[m]["budget"] == "over" and results[m]["n"] == len(receiver)
+        assert results[m]["policy"]["llm"] > results[m]["budget_llm"]
+
+
+def test_choice_requires_full_parameters():
+    sealed = {
+        "status": "sealed",
+        "threshold": 0.1,
+        "decisions": {"0": {"score": 0.1, "graph": False}},
+    }
+    with pytest.raises(ValueError, match="missing choice"):
+        router.save_selection_table(None, [["0"]], [dict.fromkeys(router.ARM, sealed)])
+
+
+def test_legitimate_binary_control_constant_and_ties():
+    rows, _ = sample()
+    for r in rows.values():
+        r["hippo"].update(em=1, f1=1)
+        r["dense"].update(em=0, f1=0)
+    data = router.subset(rows, router.EA)
+    assert all(r["targets"]["A_logit"] == 1 for r in data.values())
+    assert not router.route({"q": 1.0}, 1.0)["q"]["graph"]
+
+
+def test_synthetic_table_composition_and_fold_denominators(tmp_path, fake):
+    from scripts import e7_ablation_study as study
+
+    rows, folds = sample()
+    for row in rows.values():
+        for method in ("hippo", "dense"):
+            row[method]["recall"] = row[method]["em"]
+    texts = {"blind-" + q: r["text"].replace("Source", "Held") for q, r in rows.items()}
+    receiver = {
+        "blind-" + q: dict(r, text=texts["blind-" + q]) for q, r in rows.items()
+    }
+    locked = router.prepare_direction(
+        rows, folds, texts, tmp_path, pairs_sha256=router.e7.sha(receiver)
+    )
+    pin = router.e7.sha(locked)
+    table = study.join_direction(tmp_path, pin, receiver, [[q] for q in receiver], 50)
+    assert set(table["point"]) == set(router.ARM)
+    assert all(table["point"][a]["n"] == 15 for a in router.ARM)
+    assert len(table["paired"]) == 3
+    assert len(table["intervals"]["support"]) == 6
+    for arm in router.ARM:
+        assert table["settings"][arm]["threshold"] == locked[arm]["threshold"]
+        assert (
+            table["intervals"]["questions"][arm]["f1"]["ci95"]
+            == table["intervals"]["support"][arm]["f1"]["ci95"]
+        )
+    text = study.report("Synthetic", {"X": table})
+    assert all(key in text for key in router.ARM)
+    assert "over" not in text
+    assert not any(q in text for q in texts)
+
+
+def test_policy_seal_cannot_be_rebound(tmp_path, fake):
+    source, groups = sample()
+    receiver = {"q": {**source["0"], "text": "Test entity 1"}}
+    texts = {"q": receiver["q"]["text"]}
+    routes = router.prepare_direction(
+        source, groups, texts, tmp_path, pairs_sha256=router.e7.sha(receiver)
+    )
+    pin = router.e7.sha(routes)
+    changed = copy.deepcopy(receiver)
+    changed["q"]["hippo"] = dict(changed["q"]["hippo"], llm=456)
+    # Forging metadata must not authorize different outcomes.
+    binding = tmp_path / "binding.json"
+    original = router.e7.cost.read_json(binding)
+    original["target_pairs_sha256"] = router.e7.sha(changed)
+    binding.write_bytes(router.e7.canonical(original))
+    with pytest.raises(ValueError, match="target snapshot"):
+        router.report_transfer(tmp_path, pin, changed)
+    with pytest.raises(ValueError, match="outcome drift"):
+        router.frozen_table(routes, pin, changed)
+
+
+def test_journal_replacement_and_same_fold_text_cannot_change_reg(fake, tmp_path):
+    rows, blocks = sample()
+    strings = {"a": "external 2"}
+    data = router.prepare_direction(
+        rows, blocks, strings, tmp_path, pairs_sha256="0" * 64
+    )
+    f = tmp_path / router.BASE / "frozen.json"
+    row = router.e7.cost.read_json(f)
+    row["selection"]["reg"] = "999"
+    f.write_bytes(router.e7.canonical(row))
+    assert router.read_sealed(tmp_path, router.e7.sha(data)) == data
+    assert router.e7.sha(row) != data[router.BASE]["frozen"]
