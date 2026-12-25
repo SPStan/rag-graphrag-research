@@ -201,3 +201,31 @@ def test_exact_certificate_contains_displayed_feasible_mean():
     assert value["exact"]
     assert value["upper_f1"] >= value["feasible"]["f1"]
     assert value["f1_gap_to_e6"][1] >= value["f1_gap_to_e6"][0]
+
+
+def test_published_oracle_is_sealed_to_replayed_cascade():
+    import hashlib
+    from pathlib import Path
+    from scripts import e6_oracle as oracle
+
+    def sha(p):
+        return hashlib.sha256(p.read_text(encoding="utf8").encode()).hexdigest()
+
+    directory = oracle.cost.ROOT / "results/summary"
+    baseline = directory / "e6-cascade.json"
+    ner = directory / "e6-ner.json"
+    report = oracle.cost.read_json(directory / "e6-oracle.json")
+    current = oracle.cost.read_json(baseline)
+    assert current["code_sha256_lf"] == sha(Path(oracle.e6.__file__))
+    assert report["code_sha256_lf"] == sha(Path(oracle.__file__))
+    assert report["ner_sha256"] == oracle.NER_SHA == sha(ner)
+    assert report["e6_sha256"] == sha(baseline)
+    assert report["offline_run_id"] == oracle.e6.digest(
+        [sha(Path(oracle.__file__)), current["offline_run_id"], oracle.NER_SHA]
+    )
+    signals = oracle.measured(ner, baseline.read_bytes().replace(b"\r\n", b"\n"))
+    for ds, side in signals.items():
+        policies = report["datasets"][ds]["policies"]
+        assert policies["ner_router"] == side["policy"]
+        assert policies["ner_random_share"] == side["random_equal_share"]
+        assert policies["ner_random_cost"] == side["random_equal_cost"]
