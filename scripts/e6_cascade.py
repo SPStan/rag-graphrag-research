@@ -552,7 +552,9 @@ def write_table(report, output, *, ner=None):
             ]
         )
         stages = [("Model loading", ner["load_resources"])]
-        stages.extend((ds, rows["resources"]) for ds, rows in ner["datasets"].items())
+        stages.extend(
+            (ds, ner["datasets"][ds]["resources"]) for ds in report["datasets"]
+        )
         for name, profile in stages:
             parts.append(
                 f"| {name} | {profile['cpu_seconds']:.6f} | "
@@ -560,6 +562,16 @@ def write_table(report, output, *, ner=None):
             )
     with output.open("x", encoding="utf-8", newline="\n") as stream:
         stream.write("\n".join(parts) + "\n")
+
+
+def resource_stages(report, ner):
+    datasets = report["datasets"]
+    if ner["datasets"].keys() != datasets.keys():
+        raise ValueError("NER resource dataset mismatch")
+    return ["Load", *datasets], [
+        ner["load_resources"],
+        *(ner["datasets"][ds]["resources"] for ds in datasets),
+    ]
 
 
 def plot(report, output, *, ner=None):
@@ -631,9 +643,7 @@ def plot(report, output, *, ner=None):
         )
         ax.grid(alpha=0.18)
     if measured:
-        labels = ["Load", *report["datasets"]]
-        profiles = [ner["load_resources"]]
-        profiles.extend(rows["resources"] for rows in ner["datasets"].values())
+        labels, profiles = resource_stages(report, ner)
         axes[1, 0].bar(labels, [p["cpu_seconds"] for p in profiles], color="#377d8a")
         axes[1, 0].set(title="NER process CPU by stage", ylabel="Seconds")
         axes[1, 1].bar(

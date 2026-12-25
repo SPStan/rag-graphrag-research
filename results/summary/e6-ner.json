@@ -1,6 +1,6 @@
 {
-  "baseline_run_id": "f9302d0950d4cc24dc9c0be32903438b71d9ed01b00920cf54ee3e98c7f815fd",
-  "baseline_sha256": "0f4d82fc445df83d1ef326342e58c2aa7ca6ff6657a02175939303e970c0e442",
+  "baseline_run_id": "1c4d6e22ac16aae596f9c44c37d8d67b1ee916e4aa8781fbaf1425512cf9e094",
+  "baseline_sha256": "9fea6bbdecd148db193b693657a7a7bb8649c7ededc6dcc2a3a6b1b13ee0fdca",
   "datasets": {
     "hotpotqa": {
       "decision_sha256": "35ec9c5a878e530baeacf41e52d0b6242e87499f63c61d961e6d1b203c59e09c",
@@ -193,6 +193,13 @@
     "cpu_seconds": 4.71875,
     "process_peak_rss_bytes": 209080320,
     "python_peak_bytes": 77620066
+  },
+  "measurement_origin": {
+    "baseline_run_id": "f9302d0950d4cc24dc9c0be32903438b71d9ed01b00920cf54ee3e98c7f815fd",
+    "baseline_sha256": "0f4d82fc445df83d1ef326342e58c2aa7ca6ff6657a02175939303e970c0e442",
+    "code_sha256_lf": "970585ccd38dcba0818f0a0745ca8cb366ca53b823135408651d942a3e09f92f",
+    "commit": "4c8ab5a6cdbbb4fb57a544c9735085504d4e057f",
+    "measured_sha256": "61b8dc55b67524d3320a616400cddafe8baa11022341e9ea85236f01da093d9d"
   },
   "min_entities": 2,
   "model": "en_core_web_sm 3.8.0",

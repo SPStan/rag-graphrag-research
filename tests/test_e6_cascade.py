@@ -237,3 +237,26 @@ def test_macos_output_aliases_and_ner_resume(tmp_path):
     assert len(calls) == 2
     with pytest.raises(ValueError, match="frozen inputs"):
         e6.record_entities(questions, fake, directory, {"pin": 2})
+
+
+def test_saved_ner_reverse_resource_order():
+    report = {"datasets": {"musique": {}, "hotpotqa": {}}}
+    ner = {
+        "load_resources": {"cpu_seconds": 1, "python_peak_bytes": 10},
+        "datasets": {
+            "hotpotqa": {"resources": {"cpu_seconds": 3, "python_peak_bytes": 30}},
+            "musique": {"resources": {"cpu_seconds": 2, "python_peak_bytes": 20}},
+        },
+    }
+    labels, profiles = e6.resource_stages(report, ner)
+    assert list(
+        zip(
+            labels,
+            [p["cpu_seconds"] for p in profiles],
+            [p["python_peak_bytes"] for p in profiles],
+            strict=True,
+        )
+    ) == [("Load", 1, 10), ("musique", 2, 20), ("hotpotqa", 3, 30)]
+    del ner["datasets"]["musique"]
+    with pytest.raises(ValueError, match="resource dataset"):
+        e6.resource_stages(report, ner)
