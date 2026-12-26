@@ -1,0 +1,741 @@
+{
+  "code_sha256_lf": "19cd1de601c8295d9d00ac5a894d7e64c6144a60999a4b7d94c13b57edb6c542",
+  "datasets": {
+    "hotpotqa": {
+      "cascade": {
+        "at_dense_price": {
+          "f1_upper": 0.7094879060913544,
+          "graph_share_feasible": 0.0,
+          "llm_tokens_per_question": 1400.6166666666666
+        },
+        "cheaper_hippo_cases": 0,
+        "equal_price_cases": 0,
+        "exact": true,
+        "f1_gap_to_e6": [
+          0.07473052362707533,
+          0.07473052362707533
+        ],
+        "feasible": {
+          "em": 0.6966666666666667,
+          "f1": 0.7992184297184297,
+          "graph_share": 0.12666666666666668,
+          "methods": [
+            "dense",
+            "hipporag2"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 27.340000000000003,
+              "value": 27.340000000000003
+            },
+            "llm": {
+              "complete": true,
+              "known": 1976.89,
+              "value": 1976.89
+            }
+          }
+        },
+        "minimum_tokens_per_question": 1400.6166666666666,
+        "proof_gap_f1": 0.0,
+        "status": "bounded",
+        "unconstrained": {
+          "em": 0.6966666666666667,
+          "f1": 0.7992184297184297,
+          "graph_share": 0.12666666666666668,
+          "methods": [
+            "dense",
+            "hipporag2"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 27.340000000000003,
+              "value": 27.340000000000003
+            },
+            "llm": {
+              "complete": true,
+              "known": 1976.89,
+              "value": 1976.89
+            }
+          }
+        },
+        "upper_f1": 0.7992184297184297
+      },
+      "direct": {
+        "at_dense_price": {
+          "f1_upper": 0.7094879060913544,
+          "graph_share_feasible": 0.0,
+          "llm_tokens_per_question": 1400.6166666666666
+        },
+        "cheaper_hippo_cases": 0,
+        "equal_price_cases": 0,
+        "exact": true,
+        "f1_gap_to_e6": [
+          0.07473052362707533,
+          0.07473052362707533
+        ],
+        "feasible": {
+          "em": 0.6966666666666667,
+          "f1": 0.7992184297184297,
+          "graph_share": 0.12666666666666668,
+          "methods": [
+            "dense",
+            "hipporag2"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 24.44,
+              "value": 24.44
+            },
+            "llm": {
+              "complete": true,
+              "known": 1792.7166666666667,
+              "value": 1792.7166666666667
+            }
+          }
+        },
+        "minimum_tokens_per_question": 1400.6166666666666,
+        "proof_gap_f1": 0.0,
+        "status": "bounded",
+        "unconstrained": {
+          "em": 0.6966666666666667,
+          "f1": 0.7992184297184297,
+          "graph_share": 0.12666666666666668,
+          "methods": [
+            "dense",
+            "hipporag2"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 24.44,
+              "value": 24.44
+            },
+            "llm": {
+              "complete": true,
+              "known": 1792.7166666666667,
+              "value": 1792.7166666666667
+            }
+          }
+        },
+        "upper_f1": 0.7992184297184297
+      },
+      "inputs": {
+        "evaluation_sha256": "a129ac2951c7c177c6548e4de17ab3a9dffa6b82048e6f1602b1a24096f578a4",
+        "run_id": "9e7efc49-895c-42d6-a2d3-5676e2071b6b"
+      },
+      "limit": 2726.798,
+      "n": 300,
+      "policies": {
+        "dense": {
+          "budget_status": "within",
+          "em": 0.5866666666666667,
+          "f1": 0.7094879060913544,
+          "f1_minus_95pct_hippo": -0.03420267092422258,
+          "graph_share": 0.0,
+          "llm_minus_60pct_hippo": -1326.1813333333334,
+          "methods": [
+            "dense"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 24.44,
+              "value": 24.44
+            },
+            "llm": {
+              "complete": true,
+              "known": 1400.6166666666668,
+              "value": 1400.6166666666668
+            }
+          }
+        },
+        "e6_crossfit": {
+          "budget_status": "within",
+          "em": 0.5966666666666667,
+          "f1": 0.7244879060913544,
+          "f1_minus_95pct_hippo": -0.019202670924222565,
+          "graph_share": 0.24666666666666667,
+          "llm_minus_60pct_hippo": -203.7213333333334,
+          "methods": [
+            "dense",
+            "hipporag2"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 30.263333333333335,
+              "value": 30.263333333333335
+            },
+            "llm": {
+              "complete": true,
+              "known": 2523.076666666667,
+              "value": 2523.076666666667
+            }
+          }
+        },
+        "fixed_crossfit": {
+          "budget_status": "within",
+          "em": 0.5866666666666667,
+          "f1": 0.7094879060913544,
+          "f1_minus_95pct_hippo": -0.03420267092422258,
+          "graph_share": 0.0,
+          "llm_minus_60pct_hippo": -1326.1813333333334,
+          "methods": [
+            "dense"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 24.44,
+              "value": 24.44
+            },
+            "llm": {
+              "complete": true,
+              "known": 1400.6166666666668,
+              "value": 1400.6166666666668
+            }
+          }
+        },
+        "hippo": {
+          "budget_status": "over",
+          "em": 0.6766666666666666,
+          "f1": 0.7828321863321863,
+          "f1_minus_95pct_hippo": 0.03914160931660937,
+          "graph_share": 1.0,
+          "llm_minus_60pct_hippo": 1817.8653333333336,
+          "methods": [
+            "hipporag2"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 24.44,
+              "value": 24.44
+            },
+            "llm": {
+              "complete": true,
+              "known": 4544.663333333334,
+              "value": 4544.663333333334
+            }
+          }
+        },
+        "ner_random_cost": {
+          "budget_status": "over",
+          "em": 0.6482545883896267,
+          "f1": 0.7596781482057899,
+          "f1_minus_95pct_hippo": 0.01598757119021299,
+          "graph_share": 0.6843102413662223,
+          "llm_minus_60pct_hippo": 825.3220000000001,
+          "methods": [
+            "dense",
+            "hipporag2"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 24.44,
+              "value": 24.44
+            },
+            "llm": {
+              "complete": true,
+              "known": 3552.1200000000003,
+              "value": 3552.1200000000003
+            }
+          }
+        },
+        "ner_random_share": {
+          "budget_status": "over",
+          "em": 0.6481666666666667,
+          "f1": 0.7596064975892562,
+          "f1_minus_95pct_hippo": 0.0159159205736793,
+          "graph_share": 0.6833333333333333,
+          "llm_minus_60pct_hippo": 822.2505555555558,
+          "methods": [
+            "dense",
+            "hipporag2"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 24.44,
+              "value": 24.44
+            },
+            "llm": {
+              "complete": true,
+              "known": 3549.048555555556,
+              "value": 3549.048555555556
+            }
+          }
+        },
+        "ner_router": {
+          "budget_status": "over",
+          "em": 0.6366666666666667,
+          "f1": 0.750578218078218,
+          "f1_minus_95pct_hippo": 0.006887641062641059,
+          "graph_share": 0.6833333333333333,
+          "llm_minus_60pct_hippo": 825.3220000000001,
+          "methods": [
+            "dense",
+            "hipporag2"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 24.44,
+              "value": 24.44
+            },
+            "llm": {
+              "complete": true,
+              "known": 3552.1200000000003,
+              "value": 3552.1200000000003
+            }
+          }
+        },
+        "random_equal_cost": {
+          "budget_status": "within",
+          "em": 0.6187976782928724,
+          "f1": 0.7356726385483974,
+          "f1_minus_95pct_hippo": -0.008017938467179575,
+          "graph_share": 0.3570112402911746,
+          "llm_minus_60pct_hippo": -203.7213333333334,
+          "methods": [
+            "dense",
+            "hipporag2"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 24.44,
+              "value": 24.44
+            },
+            "llm": {
+              "complete": true,
+              "known": 2523.076666666667,
+              "value": 2523.076666666667
+            }
+          }
+        },
+        "random_equal_share": {
+          "budget_status": "within",
+          "em": 0.6088666666666667,
+          "f1": 0.7275794952174263,
+          "f1_minus_95pct_hippo": -0.016111081798150684,
+          "graph_share": 0.24666666666666667,
+          "llm_minus_60pct_hippo": -550.6498222222222,
+          "methods": [
+            "dense",
+            "hipporag2"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 24.439999999999998,
+              "value": 24.439999999999998
+            },
+            "llm": {
+              "complete": true,
+              "known": 2176.148177777778,
+              "value": 2176.148177777778
+            }
+          }
+        }
+      },
+      "random_at_budget": {
+        "em": 0.6246293092907158,
+        "f1": 0.7404250471946967,
+        "graph_share": 0.42180714026721383,
+        "methods": [
+          "dense",
+          "hipporag2"
+        ],
+        "query_tokens_per_question": {
+          "bge": {
+            "complete": true,
+            "known": 24.44,
+            "value": 24.44
+          },
+          "llm": {
+            "complete": true,
+            "known": 2726.798,
+            "value": 2726.798
+          }
+        }
+      },
+      "random_at_budget_status": "matched"
+    },
+    "musique": {
+      "cascade": {
+        "at_dense_price": {
+          "f1_upper": 0.43015014615014613,
+          "graph_share_feasible": 0.0,
+          "llm_tokens_per_question": 1499.02
+        },
+        "cheaper_hippo_cases": 0,
+        "equal_price_cases": 0,
+        "exact": true,
+        "f1_gap_to_e6": [
+          0.15167554992116394,
+          0.15167554992116394
+        ],
+        "feasible": {
+          "em": 0.4633333333333333,
+          "f1": 0.5777537063326537,
+          "graph_share": 0.18,
+          "methods": [
+            "dense",
+            "hipporag2"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 30.62666666666667,
+              "value": 30.62666666666667
+            },
+            "llm": {
+              "complete": true,
+              "known": 2339.29,
+              "value": 2339.29
+            }
+          }
+        },
+        "minimum_tokens_per_question": 1499.02,
+        "proof_gap_f1": 0.0,
+        "status": "bounded",
+        "unconstrained": {
+          "em": 0.4633333333333333,
+          "f1": 0.5777537063326537,
+          "graph_share": 0.18,
+          "methods": [
+            "dense",
+            "hipporag2"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 30.62666666666667,
+              "value": 30.62666666666667
+            },
+            "llm": {
+              "complete": true,
+              "known": 2339.29,
+              "value": 2339.29
+            }
+          }
+        },
+        "upper_f1": 0.5777537063326537
+      },
+      "direct": {
+        "at_dense_price": {
+          "f1_upper": 0.43015014615014613,
+          "graph_share_feasible": 0.0,
+          "llm_tokens_per_question": 1499.02
+        },
+        "cheaper_hippo_cases": 0,
+        "equal_price_cases": 0,
+        "exact": true,
+        "f1_gap_to_e6": [
+          0.15167554992116394,
+          0.15167554992116394
+        ],
+        "feasible": {
+          "em": 0.4633333333333333,
+          "f1": 0.5777537063326537,
+          "graph_share": 0.18,
+          "methods": [
+            "dense",
+            "hipporag2"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 26.453333333333337,
+              "value": 26.453333333333337
+            },
+            "llm": {
+              "complete": true,
+              "known": 2080.5933333333332,
+              "value": 2080.5933333333332
+            }
+          }
+        },
+        "minimum_tokens_per_question": 1499.02,
+        "proof_gap_f1": 0.0,
+        "status": "bounded",
+        "unconstrained": {
+          "em": 0.4633333333333333,
+          "f1": 0.5777537063326537,
+          "graph_share": 0.18,
+          "methods": [
+            "dense",
+            "hipporag2"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 26.453333333333337,
+              "value": 26.453333333333337
+            },
+            "llm": {
+              "complete": true,
+              "known": 2080.5933333333332,
+              "value": 2080.5933333333332
+            }
+          }
+        },
+        "upper_f1": 0.5777537063326537
+      },
+      "inputs": {
+        "evaluation_sha256": "d1a2717f145cc55f8593cc5162466e833e24efc6833fa69f2c0507a83f38f67c",
+        "run_id": "ba393849-c977-4c8f-97d7-303fc12955c8"
+      },
+      "limit": 2800.596,
+      "n": 300,
+      "policies": {
+        "dense": {
+          "budget_status": "within",
+          "em": 0.3233333333333333,
+          "f1": 0.43015014615014613,
+          "f1_minus_95pct_hippo": -0.07231686505449952,
+          "graph_share": 0.0,
+          "llm_minus_60pct_hippo": -1301.5759999999998,
+          "methods": [
+            "dense"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 26.453333333333337,
+              "value": 26.453333333333337
+            },
+            "llm": {
+              "complete": true,
+              "known": 1499.0200000000002,
+              "value": 1499.0200000000002
+            }
+          }
+        },
+        "e6_crossfit": {
+          "budget_status": "within",
+          "em": 0.3233333333333333,
+          "f1": 0.4260781564114897,
+          "f1_minus_95pct_hippo": -0.07638885479315594,
+          "graph_share": 0.20666666666666667,
+          "llm_minus_60pct_hippo": -330.5626666666667,
+          "methods": [
+            "dense",
+            "hipporag2"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 32.693333333333335,
+              "value": 32.693333333333335
+            },
+            "llm": {
+              "complete": true,
+              "known": 2470.0333333333333,
+              "value": 2470.0333333333333
+            }
+          }
+        },
+        "fixed_crossfit": {
+          "budget_status": "within",
+          "em": 0.3233333333333333,
+          "f1": 0.43015014615014613,
+          "f1_minus_95pct_hippo": -0.07231686505449952,
+          "graph_share": 0.0,
+          "llm_minus_60pct_hippo": -1301.5759999999998,
+          "methods": [
+            "dense"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 26.453333333333337,
+              "value": 26.453333333333337
+            },
+            "llm": {
+              "complete": true,
+              "known": 1499.0200000000002,
+              "value": 1499.0200000000002
+            }
+          }
+        },
+        "hippo": {
+          "budget_status": "over",
+          "em": 0.42333333333333334,
+          "f1": 0.5289126433733112,
+          "f1_minus_95pct_hippo": 0.026445632168665578,
+          "graph_share": 1.0,
+          "llm_minus_60pct_hippo": 1867.0639999999999,
+          "methods": [
+            "hipporag2"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 26.453333333333337,
+              "value": 26.453333333333337
+            },
+            "llm": {
+              "complete": true,
+              "known": 4667.66,
+              "value": 4667.66
+            }
+          }
+        },
+        "ner_random_cost": {
+          "budget_status": "over",
+          "em": 0.37643350669898334,
+          "f1": 0.4825932033958921,
+          "f1_minus_95pct_hippo": -0.01987380780875353,
+          "graph_share": 0.5310017336565005,
+          "llm_minus_60pct_hippo": 380.9773333333337,
+          "methods": [
+            "dense",
+            "hipporag2"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 26.453333333333337,
+              "value": 26.453333333333337
+            },
+            "llm": {
+              "complete": true,
+              "known": 3181.5733333333337,
+              "value": 3181.5733333333337
+            }
+          }
+        },
+        "ner_random_share": {
+          "budget_status": "over",
+          "em": 0.3763333333333333,
+          "f1": 0.4824942696784237,
+          "f1_minus_95pct_hippo": -0.01997274152622197,
+          "graph_share": 0.53,
+          "llm_minus_60pct_hippo": 377.8032000000003,
+          "methods": [
+            "dense",
+            "hipporag2"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 26.453333333333337,
+              "value": 26.453333333333337
+            },
+            "llm": {
+              "complete": true,
+              "known": 3178.3992000000003,
+              "value": 3178.3992000000003
+            }
+          }
+        },
+        "ner_router": {
+          "budget_status": "over",
+          "em": 0.37,
+          "f1": 0.4705793100399778,
+          "f1_minus_95pct_hippo": -0.031887701164667825,
+          "graph_share": 0.53,
+          "llm_minus_60pct_hippo": 380.9773333333337,
+          "methods": [
+            "dense",
+            "hipporag2"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 26.453333333333337,
+              "value": 26.453333333333337
+            },
+            "llm": {
+              "complete": true,
+              "known": 3181.5733333333337,
+              "value": 3181.5733333333337
+            }
+          }
+        },
+        "random_equal_cost": {
+          "budget_status": "within",
+          "em": 0.3539778159294419,
+          "f1": 0.46041540242318113,
+          "f1_minus_95pct_hippo": -0.04205160878146452,
+          "graph_share": 0.3064448259610853,
+          "llm_minus_60pct_hippo": -330.56266666666625,
+          "methods": [
+            "dense",
+            "hipporag2"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 26.45333333333334,
+              "value": 26.45333333333334
+            },
+            "llm": {
+              "complete": true,
+              "known": 2470.0333333333338,
+              "value": 2470.0333333333338
+            }
+          }
+        },
+        "random_equal_share": {
+          "budget_status": "within",
+          "em": 0.344,
+          "f1": 0.4505610622429336,
+          "f1_minus_95pct_hippo": -0.05190594896171208,
+          "graph_share": 0.20666666666666667,
+          "llm_minus_60pct_hippo": -646.7237333333333,
+          "methods": [
+            "dense",
+            "hipporag2"
+          ],
+          "query_tokens_per_question": {
+            "bge": {
+              "complete": true,
+              "known": 26.453333333333337,
+              "value": 26.453333333333337
+            },
+            "llm": {
+              "complete": true,
+              "known": 2153.8722666666667,
+              "value": 2153.8722666666667
+            }
+          }
+        }
+      },
+      "random_at_budget": {
+        "em": 0.36441013599946137,
+        "f1": 0.4707186222426458,
+        "graph_share": 0.41076802666128054,
+        "methods": [
+          "dense",
+          "hipporag2"
+        ],
+        "query_tokens_per_question": {
+          "bge": {
+            "complete": true,
+            "known": 26.453333333333337,
+            "value": 26.453333333333337
+          },
+          "llm": {
+            "complete": true,
+            "known": 2800.596,
+            "value": 2800.596
+          }
+        }
+      },
+      "random_at_budget_status": "matched"
+    }
+  },
+  "e6_sha256": "06f909ec4d4fd05d5cbbe1fd2bcda4be6609d0a6aa20ca904562b83d0d08f9f8",
+  "model_requests": 0,
+  "ner_sha256": "6f70bb1c09b270833adf71d613a4e0654c9dc559f0223346c898d8fd122e0d70",
+  "offline_run_id": "3b0ac0a21fda2b061a83daaad2584554ffa50b13543317c07a208a431cfc6d26",
+  "protocol_commit": "fd1fd102c7d8a9205968bbe0d624a21508963d2b",
+  "status": "preliminary"
+}

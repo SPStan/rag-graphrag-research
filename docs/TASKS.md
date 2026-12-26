@@ -1,14 +1,24 @@
 # Текущая работа и критерии завершения
 
-## Текущий блок — протокол #46
+## Текущий блок — предварительные расчёты #47–49
 
-Веха #22 закрыта после показа и принятия oracle. [PR #44](https://github.com/SPStan/rag-graphrag-research/pull/44)
-содержит подтверждённый пересчёт и запись обсуждения. Дополненный аудит
-[PR #59](https://github.com/SPStan/rag-graphrag-research/pull/59) подтвердил
-600 пар настройки и списки кандидатов. Техническая часть аудита принята на 5919cf2.
-[Протокол #46](ROUTER_PROTOCOL.md) на fd1fd10 [принят Александром](https://github.com/SPStan/rag-graphrag-research/pull/60#pullrequestreview-6495607025) для офлайн-ретроспективы на 300 + 300 парах. Александр отдельно разрешил локальный NER и обучение E7 на сохранённых парах. Разрешение передал Елисей, [уточнение к записи](https://github.com/SPStan/rag-graphrag-research/pull/60#pullrequestreview-6508638225). Сравнение #47–49 предварительное. Допуск новых вопросов зависит от
-сводки истории, отдельного решения по выборке и лимиту. Модельные запросы,
-включая пробы и повторы, не согласованы.
+Веха #22 закрыта после показа E1–E5 и принятия объяснения oracle.
+Запись обсуждения в [отчёте вехи](MILESTONE_REPORT.md) и
+[PR #44](https://github.com/SPStan/rag-graphrag-research/pull/44).
+[Аудит #45](CASCADE_DATA_AUDIT.md), протокол #46 и [стоимость #47](ROUTING_COST.md) приняты в master через #59, #60 и #61. [Протокол #46](ROUTER_PROTOCOL.md) на fd1fd10 [принят Александром](https://github.com/SPStan/rag-graphrag-research/pull/60#pullrequestreview-6495607025) для офлайн-ретроспективы на 300 + 300 парах. Александр отдельно разрешил локальный NER и обучение E7 на сохранённых парах. Разрешение передал Елисей, [уточнение к записи](https://github.com/SPStan/rag-graphrag-research/pull/60#pullrequestreview-6508638225). Новые модельные вызовы и защищённые вопросы требуют отдельного решения.
+
+- [#47, PR #61](https://github.com/SPStan/rag-graphrag-research/pull/61) —
+  стоимость по ID, амортизация и исправленное сравнение на границе бюджета.
+- [#48, PR #62](https://github.com/SPStan/rag-graphrag-research/pull/62) —
+  [каскад E6](E6_CASCADE.md) оценён по внешним фолдам. Он уложился в 60% цены
+  HippoRAG2 и не достиг 95% его F1 на обоих наборах. NER выполнен на 600 вопросах и
+  уступил случайному выбору одинаковой стоимости на 1,20 и 0,91 п.п. F1.
+- [#49, PR #63](https://github.com/SPStan/rag-graphrag-research/pull/63) —
+  [верхняя граница](E6_ORACLE.md) при 60% составляет 57,78% и 79,92% F1.
+  Проверка идёт по цепочке #62 → #63. Новых модельных запросов не было.
+
+#50 разрешена только на прежних парах. Для неё применяем вложенные фолды.
+[Порядок сведения очереди после принятия #60](E6_ORACLE.md#сведение-текущей-очереди-после-принятия-60).
 
 **E1 status:** 6/6 indexes completed under the structural protocol; physical known tokens=32601955; cost_complete=False; unknown reserve61588 preserved. Final audit/verify completed; monitoring paused.
 
