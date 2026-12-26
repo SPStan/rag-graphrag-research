@@ -620,3 +620,36 @@ def test_pending_plan_cannot_fit_or_grade(monkeypatch, tmp_path):
             mp.setattr(lock, "grade", lambda *args: pytest.fail("score before release"))
             with pytest.raises(ValueError, match="authorization"):
                 lock.main([phase, "--snapshot", str(tmp_path)])
+
+
+def test_sealed_publication_only_allows_exact_review_transition():
+    from scripts import e7_locked as lock
+
+    saved = lock.read(lock.PROOF)
+    active = lock.read(lock.PLAN)
+    report = lock.read(router.SUMMARY / "e7-transfer-paired.json")
+    sha = report["lock_sha256"]
+    assert sha == router.text_sha(lock.PROOF) == lock.ORIGINAL_LOCK
+    assert lock.e7.sha(saved) == lock.ORIGINAL_RECORD
+    assert router.text_sha(lock.PLAN) == lock.PLAN_SHA
+    assert lock.e7.sha(active) == lock.PLAN_CONFIG_SHA
+    current = dict(
+        saved,
+        plan=lock.PLAN_SHA,
+        code={n: router.text_sha(router.HERE.parent / n) for n in saved["code"]},
+    )
+    assert current["code"]["e6_oracle.py"] != saved["code"]["e6_oracle.py"]
+    assert lock.verify_replay_binding(current, saved, sha, active)
+    assert not lock.verify_replay_binding(current, saved, "0" * 64, active)
+    for k in current.keys() - {"plan", "code"}:
+        assert not lock.verify_replay_binding(
+            dict(current, **{k: None}), saved, sha, active
+        )
+    for name in current["code"]:
+        drift = dict(current, code={**current["code"], name: "0" * 64})
+        assert not lock.verify_replay_binding(drift, saved, sha, active)
+    assert not lock.verify_replay_binding(
+        current, dict(saved, artifacts="0" * 64), sha, active
+    )
+    assert not lock.verify_replay_binding(current, saved, sha, dict(active, seed=41))
+    assert lock.verify_replay_binding(current, current, "new run", active)

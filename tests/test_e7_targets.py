@@ -174,3 +174,78 @@ def test_no_writes_inside_snapshot(tmp_path):
         with pytest.raises(ValueError, match="outside"):
             target.publish(folder, output, fig)
     assert not list(folder.iterdir())
+
+
+def test_replay_chain_and_pretraining_barrier(monkeypatch, tmp_path):
+    import hashlib
+    from scripts import e6_oracle as oracle
+
+    folder = target.cost.ROOT / "results/summary"
+    pins = target.cost.read_json(folder / "e7-replay-pins.json")
+    sealed = target.cost.read_json(folder / "e7-targets.json")
+    assert pins["training_snapshot"] == sealed["snapshot_sha256"]
+    assert pins["training"] == pins["post"] == 0
+    paths = {
+        "scripts/" + n + ".py"
+        for n in ("e6_cascade", "e6_oracle", "routing_cost", "e7_targets")
+    }
+    paths.update(
+        "results/summary/" + n + ".json"
+        for n in ("e6-cascade", "e6-ner", "e6-oracle", "routing-cost", "e7-targets")
+    )
+    assert paths == pins["current"].keys() == pins["initial"].keys()
+    for path, digest in pins["current"].items():
+        assert (
+            hashlib.sha256(
+                (target.cost.ROOT / path).read_text(encoding="utf8").encode()
+            ).hexdigest()
+            == digest
+        ), path
+    for key, val in sealed["config"]["sources"].items():
+        label = "e7_targets" if key == "e7" else key.split(".")[-1]
+        assert val == pins["initial"]["scripts/" + label + ".py"]
+    old = target.cost.read_json(folder / "e6-ner.json")["measurement_origin"]
+    assert old["baseline_sha256"] == pins["initial"]["results/summary/e6-cascade.json"]
+    assert old["measured_sha256"] == pins["initial"]["results/summary/e6-ner.json"]
+    baseline = target.cost.read_json(folder / "e6-cascade.json")
+    bound = target.cost.read_json(folder / "e6-oracle.json")
+    assert (
+        bound["ner_sha256"]
+        == oracle.NER_SHA
+        == pins["current"]["results/summary/e6-ner.json"]
+    )
+    assert bound["e6_sha256"] == pins["current"]["results/summary/e6-cascade.json"]
+    assert bound["code_sha256_lf"] == pins["current"]["scripts/e6_oracle.py"]
+    assert baseline["code_sha256_lf"] == pins["current"]["scripts/e6_cascade.py"]
+    summaries = {
+        name: target.cost.read_json(folder / (name + ".json"))
+        for name in ("routing-cost", "e6-cascade", "e6-oracle")
+    }
+    monkeypatch.setattr(target, "version", lambda _: "1.7.2")
+    monkeypatch.setattr(
+        target.platform, "python_version_tuple", lambda: ("3", "12", "6")
+    )
+    monkeypatch.setattr(target.cost, "build", lambda _: summaries["routing-cost"])
+    monkeypatch.setattr(target.e6, "build", lambda _: summaries["e6-cascade"])
+    monkeypatch.setattr(oracle, "build", lambda _: summaries["e6-oracle"])
+
+    class ReachedInputs(Exception):
+        pass
+
+    def inputs(*a):
+        raise ReachedInputs
+
+    monkeypatch.setattr(target, "inputs", inputs)
+    monkeypatch.setattr(target, "predict", lambda *a: pytest.fail("no fitting"))
+    local = tmp_path / ".cache" / "trial"
+    with pytest.raises(ReachedInputs):
+        target.run(tmp_path, tmp_path, local)
+    for name, key in [
+        ("e6-cascade", "offline_run_id"),
+        ("e6-oracle", "code_sha256_lf"),
+    ]:
+        with monkeypatch.context() as mp:
+            mp.setitem(summaries[name], key, "0" * 64)
+            with pytest.raises(ValueError, match="baseline replay mismatch"):
+                target.run(tmp_path, tmp_path, local)
+    assert not local.exists()

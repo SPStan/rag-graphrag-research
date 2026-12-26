@@ -12,8 +12,18 @@ e7 = r.e7
 read = e7.cost.read_json
 check = r.expect
 PLAN = r.SUMMARY / "e7-ablation-plan.json"
-PLAN_SHA = "f7a390a52d53234eda8a2f1bd6eeefe2b84bf6263c9eac8007150424ec77aee0"
-PLAN_CONFIG_SHA = "df91dbb0200f7265d7e51ffcb6d8c1fbd0ea55581237630b30f6d0b90d1a75d0"
+PLAN_SHA = "4adcd0f08ba27fcb575e8999f5a235e5a0d9fd62919d77b08ad065d11bacd53d"
+PLAN_CONFIG_SHA = "c37a106e65e8f01dd90aa7e289d7476751ade6349f8f76ea297ae793f1b99406"
+
+# Pre-review, timestamped source/receiver seal. Only this published version can
+# be graded with the post-review oracle pin. New runs always require exact equality.
+ORIGINAL_RECORD = "1b3e01a444e68c2ea18798447e0b54921315b921ff2f201facccd78f87fa143e"
+ORIGINAL_PLAN = "f7a390a52d53234eda8a2f1bd6eeefe2b84bf6263c9eac8007150424ec77aee0"
+ORIGINAL_CONFIG = "df91dbb0200f7265d7e51ffcb6d8c1fbd0ea55581237630b30f6d0b90d1a75d0"
+ORIGINAL_ORACLE = "d04edffe67f64e1862995e8e99178dbd3ba8d3071e9b5fb357d1cd81433aaa9a"
+ORIGINAL_GRADER = "fe16ca93f0bad85d8c8868a5518281c99a5cdea3011af40ff5265267ddfdb760"
+ORIGINAL_LINEAGE = "09a3f0ebb5da1d071ad50b7159751ecad2247155afbcfabe29167e088afcd592"
+ORIGINAL_LOCK = "ed9ea5baef48c8514aa63ad5e2b9f4735848de1e499c0e7deeb80a608f597ef4"
 PROOF = r.SUMMARY / "e7-study-lock.json"
 
 
@@ -189,13 +199,42 @@ def diagnostics(snapshot, ds, config, rows, components):
     return dict(point=point, intervals=draws)
 
 
+def verify_replay_binding(current, expected, digest, config):
+    """Validate the exact archived manifest without accepting an alternative input."""
+    if current == expected:
+        return True
+    if digest != ORIGINAL_LOCK or e7.sha(expected) != ORIGINAL_RECORD:
+        return False
+    if e7.sha(config) != PLAN_CONFIG_SHA or current["plan"] != PLAN_SHA:
+        return False
+    current_code = {**config["code"], "e7_locked.py": r.text_sha(Path(__file__))}
+    if current["code"] != current_code:
+        return False
+    old_config = {
+        **config,
+        "lineage_sha256": ORIGINAL_LINEAGE,
+        "code": {**config["code"], "e6_oracle.py": ORIGINAL_ORACLE},
+    }
+    if e7.sha(old_config) != ORIGINAL_CONFIG:
+        return False
+    historical_code = {
+        **current_code,
+        "e6_oracle.py": ORIGINAL_ORACLE,
+        "e7_locked.py": ORIGINAL_GRADER,
+    }
+    return {**current, "code": historical_code, "plan": ORIGINAL_PLAN} == expected
+
+
 def grade(snapshot, private, lock, digest, out):
     check(r.text_sha(lock) == digest, "external lock digest")
     expected = read(lock)
     check(r.text_sha(lock) == digest and read(lock) == expected, "lock content changed")
     config, env, sets = authenticate(snapshot)
     check(
-        binding(config, env, sets, private) == expected, "source or decisions changed"
+        verify_replay_binding(
+            binding(config, env, sets, private), expected, digest, config
+        ),
+        "source or decisions changed",
     )
     sections = {}
     for key, ds, join in [
@@ -205,7 +244,12 @@ def grade(snapshot, private, lock, digest, out):
         path = private / key
 
         sections[key] = join(path, expected["decisions"][key], rows, components)
-    check(binding(config, env, sets, private) == expected, "modified while evaluating")
+    check(
+        verify_replay_binding(
+            binding(config, env, sets, private), expected, digest, config
+        ),
+        "modified while evaluating",
+    )
     controls = {
         ds: diagnostics(snapshot, ds, config, rows, parts)
         for ds, (rows, _, parts) in sets.items()

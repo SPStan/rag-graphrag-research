@@ -269,3 +269,47 @@ def test_casefold_private_and_report(tmp_path):
         with pytest.raises(ValueError, match="outside"):
             e6.validate_outputs(model.with_name("MODEL") / leaf, protected_root=model)
     e6.protect_tree(model, model.with_name("Models"))
+
+
+def test_signed_release_matches_current_code_and_original_ner():
+    import hashlib
+
+    def sha(path):
+        return hashlib.sha256(path.read_text(encoding="utf8").encode()).hexdigest()
+
+    root = e6.cost.ROOT / "results/summary"
+    saved = root / "e6-cascade.json"
+    baseline = e6.cost.read_json(saved)
+    ner = e6.cost.read_json(
+        root / "e6-ner.json",
+        "6f70bb1c09b270833adf71d613a4e0654c9dc559f0223346c898d8fd122e0d70",
+    )
+    assert baseline["code_sha256_lf"] == sha(e6.Path(e6.__file__))
+    assert baseline["routing_cost_code_sha256_lf"] == sha(e6.Path(e6.cost.__file__))
+    expected = e6.digest(
+        [
+            baseline["code_sha256_lf"],
+            baseline["routing_cost_code_sha256_lf"],
+            [
+                {
+                    k: baseline["datasets"][ds]["inputs"][k]
+                    for k in (
+                        "run_id",
+                        "evaluation_sha256",
+                        "fold_sha256",
+                        "split_sha256",
+                    )
+                }
+                for ds in e6.FOLD_PINS
+            ],
+        ]
+    )
+    assert expected == baseline["offline_run_id"] == ner["baseline_run_id"]
+    assert sha(saved) == ner["baseline_sha256"]
+    assert ner["measurement_origin"] == {
+        "baseline_run_id": "f9302d0950d4cc24dc9c0be32903438b71d9ed01b00920cf54ee3e98c7f815fd",
+        "baseline_sha256": "0f4d82fc445df83d1ef326342e58c2aa7ca6ff6657a02175939303e970c0e442",
+        "code_sha256_lf": "970585ccd38dcba0818f0a0745ca8cb366ca53b823135408651d942a3e09f92f",
+        "commit": "4c8ab5a6cdbbb4fb57a544c9735085504d4e057f",
+        "measured_sha256": "61b8dc55b67524d3320a616400cddafe8baa11022341e9ea85236f01da093d9d",
+    }
