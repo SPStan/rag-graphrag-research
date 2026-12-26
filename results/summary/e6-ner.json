@@ -1,0 +1,209 @@
+{
+  "baseline_run_id": "fa01dbf943da81891a3b2db0d7612cef375b5d4a17b1473860c12c515ab0abd0",
+  "baseline_sha256": "06f909ec4d4fd05d5cbbe1fd2bcda4be6609d0a6aa20ca904562b83d0d08f9f8",
+  "datasets": {
+    "hotpotqa": {
+      "decision_sha256": "35ec9c5a878e530baeacf41e52d0b6242e87499f63c61d961e6d1b203c59e09c",
+      "entity_count_distribution": {
+        "0": 12,
+        "1": 83,
+        "2": 114,
+        "3": 52,
+        "4": 18,
+        "5": 16,
+        "6": 3,
+        "7": 2
+      },
+      "equal_cost_status": "matched",
+      "f1_minus_random_equal_cost": -0.009099930127571931,
+      "f1_minus_random_equal_share": -0.00902827951103824,
+      "policy": {
+        "budget_status": "over",
+        "em": 0.6366666666666667,
+        "f1": 0.750578218078218,
+        "f1_minus_95pct_hippo": 0.006887641062641059,
+        "graph_share": 0.6833333333333333,
+        "llm_minus_60pct_hippo": 825.3220000000001,
+        "methods": [
+          "dense",
+          "hipporag2"
+        ],
+        "query_tokens_per_question": {
+          "bge": {
+            "complete": true,
+            "known": 24.44,
+            "value": 24.44
+          },
+          "llm": {
+            "complete": true,
+            "known": 3552.1200000000003,
+            "value": 3552.1200000000003
+          }
+        }
+      },
+      "random_equal_cost": {
+        "budget_status": "over",
+        "em": 0.6482545883896267,
+        "f1": 0.7596781482057899,
+        "f1_minus_95pct_hippo": 0.01598757119021299,
+        "graph_share": 0.6843102413662223,
+        "llm_minus_60pct_hippo": 825.3220000000001,
+        "methods": [
+          "dense",
+          "hipporag2"
+        ],
+        "query_tokens_per_question": {
+          "bge": {
+            "complete": true,
+            "known": 24.44,
+            "value": 24.44
+          },
+          "llm": {
+            "complete": true,
+            "known": 3552.1200000000003,
+            "value": 3552.1200000000003
+          }
+        }
+      },
+      "random_equal_share": {
+        "budget_status": "over",
+        "em": 0.6481666666666667,
+        "f1": 0.7596064975892562,
+        "f1_minus_95pct_hippo": 0.0159159205736793,
+        "graph_share": 0.6833333333333333,
+        "llm_minus_60pct_hippo": 822.2505555555558,
+        "methods": [
+          "dense",
+          "hipporag2"
+        ],
+        "query_tokens_per_question": {
+          "bge": {
+            "complete": true,
+            "known": 24.44,
+            "value": 24.44
+          },
+          "llm": {
+            "complete": true,
+            "known": 3549.048555555556,
+            "value": 3549.048555555556
+          }
+        }
+      },
+      "resources": {
+        "cpu_seconds": 3.609375,
+        "process_peak_rss_bytes": 284598272,
+        "python_peak_bytes": 1820668
+      },
+      "types_by_id_sha256": "b3835576cc495da8a3b3ac113722f1df99c6d4d7c26f4327757fd192d47f27ce"
+    },
+    "musique": {
+      "decision_sha256": "0f0278c499add67d95b77954e8c7eebb68a5c3b8d8baae045862c11cef2501c2",
+      "entity_count_distribution": {
+        "0": 25,
+        "1": 116,
+        "2": 100,
+        "3": 43,
+        "4": 14,
+        "5": 2
+      },
+      "equal_cost_status": "matched",
+      "f1_minus_random_equal_cost": -0.012013893355914296,
+      "f1_minus_random_equal_share": -0.011914959638445854,
+      "policy": {
+        "budget_status": "over",
+        "em": 0.37,
+        "f1": 0.4705793100399778,
+        "f1_minus_95pct_hippo": -0.031887701164667825,
+        "graph_share": 0.53,
+        "llm_minus_60pct_hippo": 380.9773333333337,
+        "methods": [
+          "dense",
+          "hipporag2"
+        ],
+        "query_tokens_per_question": {
+          "bge": {
+            "complete": true,
+            "known": 26.453333333333337,
+            "value": 26.453333333333337
+          },
+          "llm": {
+            "complete": true,
+            "known": 3181.5733333333337,
+            "value": 3181.5733333333337
+          }
+        }
+      },
+      "random_equal_cost": {
+        "budget_status": "over",
+        "em": 0.37643350669898334,
+        "f1": 0.4825932033958921,
+        "f1_minus_95pct_hippo": -0.01987380780875353,
+        "graph_share": 0.5310017336565005,
+        "llm_minus_60pct_hippo": 380.9773333333337,
+        "methods": [
+          "dense",
+          "hipporag2"
+        ],
+        "query_tokens_per_question": {
+          "bge": {
+            "complete": true,
+            "known": 26.453333333333337,
+            "value": 26.453333333333337
+          },
+          "llm": {
+            "complete": true,
+            "known": 3181.5733333333337,
+            "value": 3181.5733333333337
+          }
+        }
+      },
+      "random_equal_share": {
+        "budget_status": "over",
+        "em": 0.3763333333333333,
+        "f1": 0.4824942696784237,
+        "f1_minus_95pct_hippo": -0.01997274152622197,
+        "graph_share": 0.53,
+        "llm_minus_60pct_hippo": 377.8032000000003,
+        "methods": [
+          "dense",
+          "hipporag2"
+        ],
+        "query_tokens_per_question": {
+          "bge": {
+            "complete": true,
+            "known": 26.453333333333337,
+            "value": 26.453333333333337
+          },
+          "llm": {
+            "complete": true,
+            "known": 3178.3992000000003,
+            "value": 3178.3992000000003
+          }
+        }
+      },
+      "resources": {
+        "cpu_seconds": 3.625,
+        "process_peak_rss_bytes": 284598272,
+        "python_peak_bytes": 1959476
+      },
+      "types_by_id_sha256": "3cbbaa7d01451b8ff11466e730ccd4773cecbd2e60d9d6c3b31e1d7f8a7502d4"
+    }
+  },
+  "load_resources": {
+    "cpu_seconds": 4.71875,
+    "process_peak_rss_bytes": 209080320,
+    "python_peak_bytes": 77620066
+  },
+  "measurement_origin": {
+    "baseline_run_id": "f9302d0950d4cc24dc9c0be32903438b71d9ed01b00920cf54ee3e98c7f815fd",
+    "baseline_sha256": "0f4d82fc445df83d1ef326342e58c2aa7ca6ff6657a02175939303e970c0e442",
+    "code_sha256_lf": "970585ccd38dcba0818f0a0745ca8cb366ca53b823135408651d942a3e09f92f",
+    "commit": "4c8ab5a6cdbbb4fb57a544c9735085504d4e057f",
+    "measured_sha256": "61b8dc55b67524d3320a616400cddafe8baa11022341e9ea85236f01da093d9d"
+  },
+  "min_entities": 2,
+  "model": "en_core_web_sm 3.8.0",
+  "model_tree_sha256": "210ee844b0a416543522e4c24bf212f95969c2491a13c027817bf65ce5846570",
+  "spacy_version": "3.8.7",
+  "status": "measured"
+}
