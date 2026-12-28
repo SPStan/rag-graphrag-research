@@ -8,6 +8,34 @@ def test_frontier_retains_only_strict_improvements():
     assert list(figures.frontier(points)) == [(1, 1), (2, 3), (5, 4)]
 
 
+@pytest.mark.parametrize("study, count", [(False, 110), (True, 130)])
+def test_study_rows_require_opt_in(study, count):
+    panels = figures.archived_panels(include_study=study)
+    e4 = figures.cost.read_json(figures.SUMMARY / "e4-cost.json", figures.cost.E4_PIN)
+    assert sum(len(list(figures.costs(ds, p, e4))) for ds, p in panels.items()) == count
+    for policies in panels.values():
+        for name in ("C_Ridge_EM", "EA_logit_EM"):
+            assert (name in policies) == study
+
+
+def test_rule_and_comparator_prices_in_contrast_order():
+    def record(n):
+        return {"policy": {"llm": n}}
+
+    cap, pairs = figures.spend_columns(
+        {"hippo.llm": 4544.663333333333, "C_Ridge.llm": 2649.28, "A_Ridge.llm": 2500},
+        {"C_Ridge_EM": record(2618.24), "EA_logit_EM": record(3375.0633333333335)},
+        {"C_Ridge": record(2888.1)},
+    )
+    assert pairs[0] == (2649.28, 2500)
+    assert pairs[1][0] == pairs[1][1] == pairs[2][1]
+    assert pairs[2][0] == pairs[3][1]
+    assert round(pairs[3][0] - pairs[3][1], 2) == 756.82
+    assert round(pairs[3][0] - cap, 2) == 648.27
+    assert round(pairs[4][0] - cap, 2) == 161.30
+    assert pairs[4][0] == pairs[4][1]
+
+
 @pytest.mark.parametrize("dataset", figures.DATASETS)
 def test_amortization_uses_each_required_index_once(dataset):
     data = figures.cost.read_json(figures.SUMMARY / "routing-cost.json")

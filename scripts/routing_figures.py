@@ -29,7 +29,7 @@ RUST = "#b64922"
 GREY = "#627389"
 
 
-def archived_panels():
+def archived_panels(*, include_study=False):
     """Read only the ready-index rows. Recompute all other costs from E4."""
     data = (SUMMARY / "routing54/costs.csv").read_text(encoding="utf8")
     if hashlib.sha256(data.encode()).hexdigest() != CSV_PIN:
@@ -37,6 +37,8 @@ def archived_panels():
     panels = {ds: {} for ds in DATASETS}
     for row in csv.DictReader(data.splitlines()):
         if row["questions"] != "ready":
+            continue
+        if not include_study and row["policy"] in {"C_Ridge_EM", "EA_logit_EM"}:
             continue
         share = float(row["graph_share"])
         methods = frozenset(
@@ -202,10 +204,26 @@ def tradeoff(panels, output):
     finish(fig, output / "frontier")
 
 
+def spend_columns(base, section, transfer):
+    """LLM tokens for the first rule, its comparator and the 60% limit."""
+    cap = 0.6 * base["hippo.llm"]
+    c = base["C_Ridge.llm"]
+    restricted = section["C_Ridge_EM"]["policy"]["llm"]
+    ea = section["EA_logit_EM"]["policy"]["llm"]
+    moved = transfer["C_Ridge"]["policy"]["llm"]
+    return cap, [
+        (c, base["A_Ridge.llm"]),
+        (c, c),
+        (restricted, c),
+        (ea, restricted),
+        (moved, moved),
+    ]
+
+
 def contrasts(data, output):
     from matplotlib import pyplot as plt
 
-    fig, axes = plt.subplots(1, 2, figsize=(10.8, 4.4), sharex=True, sharey=True)
+    fig, axes = plt.subplots(1, 2, figsize=(14, 5.1), sharex=True, sharey=True)
     for ax, ds in zip(axes, DATASETS, strict=True):
         base = data["e7-targets"]["datasets"][ds]
         section = data["study"][ds]
@@ -229,8 +247,41 @@ def contrasts(data, output):
                 transfer["intervals"]["support"]["C_Ridge"]["G"],
             )
         )
+        cap, costs_by_row = spend_columns(
+            base["point"], section["point"], transfer["point"]
+        )
+        transform = ax.get_yaxis_transform()
+        for x, name in zip(
+            (1.32, 1.65, 2.00), ("Rule", "Base", "Over cap"), strict=True
+        ):
+            ax.text(
+                x,
+                4.72,
+                name,
+                ha="right",
+                va="center",
+                transform=transform,
+                weight="bold",
+            )
         ax.axvline(0, color=INK, lw=1)
         for i, (estimate, questions, groups) in enumerate(values):
+            spend, comparator = costs_by_row[i]
+            over = spend > cap
+            for x, value, alert in [
+                (1.32, f"{spend:,.2f}", over),
+                (1.65, f"{comparator:,.2f}", False),
+                (2.00, f"+{spend - cap:.2f}" if over else "—", over),
+            ]:
+                ax.text(
+                    x,
+                    4 - i,
+                    value,
+                    ha="right",
+                    va="center",
+                    transform=transform,
+                    color=RUST if alert else INK,
+                    weight="bold" if alert else "normal",
+                )
             for shift, record, color, label in [
                 (0.11, questions, TEAL, "Question IDs"),
                 (-0.11, groups, RUST, "Support components"),
@@ -248,27 +299,34 @@ def contrasts(data, output):
                     zorder=3,
                 )
         ax.set_title(NAMES[ds], loc="left", pad=10, weight="bold")
+        ax.text(
+            1.52,
+            -1.04,
+            f"Tokens/question (cap {cap:,.2f})",
+            ha="center",
+            transform=transform,
+        )
         ax.set(
             xlim=(-7, 7),
             ylim=(-0.45, 4.45),
             xticks=[-6, -3, 0, 3, 6],
-            xlabel="F1 difference (percentage points)",
+            xlabel="F1 difference (pp)",
         )
         ax.grid(axis="x", lw=0.4, color="#b6c2c6")
     axes[0].set_yticks(
         [4, 3, 2, 1, 0],
         [
-            "C minus A",
-            "C minus random",
-            "Disagreement C minus C",
-            "EA minus disagreement C",
-            "Transferred C minus random",
+            "C − A  (ΔF1)",
+            "C − random  (G)",
+            "C on EM gaps − C  (ΔF1)",
+            "EA − C on EM gaps  (ΔF1)",
+            "Transferred C − random  (G)",
         ],
     )
     fig.legend(
         *axes[0].get_legend_handles_labels(), loc="lower center", ncol=2, frameon=False
     )
-    fig.tight_layout(rect=(0, 0.09, 1, 1))
+    fig.subplots_adjust(left=0.186, right=0.795, wspace=1.23, bottom=0.23, top=0.9)
     finish(fig, output / "contrasts")
 
 
@@ -341,7 +399,7 @@ def build(study, output, from_reports=False):
         data = evidence.reports(study)
         panels = {ds: evidence.policies(data, ds) for ds in DATASETS}
     else:
-        panels = archived_panels()
+        panels = archived_panels(include_study=study is not None)
         data = {"e7-targets": cost.read_json(SUMMARY / "e7-targets.json", E7_PIN)}
         if study:
             data["study"] = cost.read_json(study / "e7-transfer-paired.json", PAIRED)[
