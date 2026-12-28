@@ -153,7 +153,7 @@ function update(){
  el('result').innerHTML=`
  <div class="grid">${bar('Качество от уровня Hippo',100*quality,95,'%',delta>=0,signed(delta,4)+' п.п. F1')}${bar('Расход от уровня Hippo',100*price,60,'%',over<=0,signed(over)+' токена')}</div>
  <div class="panel dark"><div class="row"><div><p class="tag">Выигрыш при равной цене · G</p><div class="num">${signed(100*r.g)} п.п.</div></div><div><small>F1 маршрутизатора</small><p class="big">${pct(r.f)}</p></div><div><small>F1 случайной смеси</small><p class="big">${pct(r.random)}</p></div></div>
- <p class="rule">${transfer?'В обоих направлениях переноса точечная разница отрицательна. Оба интервала включают ноль.':ds==='musique'?'На MuSiQue правило опережает смесь, но превышает бюджет. Качество чуть ниже цели, что скрывается при округлении.':'На HotpotQA правило экономит токены, но уступает смеси при той же цене.'}</p>
+ <p class="rule">${transfer?'В обоих направлениях переноса точечная разница отрицательна. Для C_Ridge оба 95%-х интервала G по ID при переносе включают ноль.':ds==='musique'?'На MuSiQue правило опережает смесь, но превышает бюджет. Качество чуть ниже цели, что скрывается при округлении.':'На HotpotQA правило экономит токены, но уступает смеси при той же цене.'}</p>
  <small>Парный 95% интервал G по ID от ${signed(r.ci[0])} до ${signed(r.ci[1])} п.п.</small></div>
  <div class="panel"><h2>Сколько качества сохранили?</h2>
  <table><thead><tr><th>Стратегия</th><th>F1</th><th>Токены LLM / вопрос</th><th>Граф</th></tr></thead><tbody>
