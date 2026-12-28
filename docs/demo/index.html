@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Маршрутизация вопросов · Защита НИР</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#162f3c;--sea:#006c61;--dim:#476071;--line:#d2dfdf;--paper:#f3f6f5;--bad:#a8391c;--mist:#e2f4ec}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.48 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+header{background:var(--ink);color:white}
+.wrap{max-width:1080px;margin:auto;padding:0 28px}
+header .wrap,nav,.row,.select,.stat{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header .wrap,.row,.stat{justify-content:space-between}
+header .wrap{padding-block:16px}
+.logo{display:flex;align-items:center;gap:12px;font-weight:650;letter-spacing:.02em}
+.icon{width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 32% 50%,#a3f4d6 0 3px,transparent 4px),radial-gradient(circle at 70% 33%,white 0 3px,transparent 4px),radial-gradient(circle at 70% 67%,white 0 3px,transparent 4px),linear-gradient(26deg,transparent 43%,#80cfba 44% 47%,transparent 48%) center/48% 45% no-repeat,linear-gradient(-26deg,transparent 53%,#80cfba 54% 57%,transparent 58%) center/48% 45% no-repeat;background-color:#335364}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);border-radius:9px;padding:9px 15px;background:white;font-weight:600;font-size:14px}
+button:hover{border-color:var(--sea);background:var(--mist);color:var(--ink)}
+button:focus-visible,summary:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid #db9013;outline-offset:3px}
+button:disabled{cursor:default;opacity:.52}
+nav button{color:#d6e7eb;background:none;border-color:transparent}
+nav button[aria-pressed=true]{background:#f5fffc;color:var(--ink)}
+.primary,.select button[aria-pressed=true]{background:var(--sea);color:white;border-color:var(--sea)}
+.primary:hover{background:#00564d;color:white}
+main.wrap{padding-block:30px 42px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(27px,3.6vw,41px);line-height:1.13;letter-spacing:-.035em;margin:4px 0 12px}
+h2{font-size:21px;line-height:1.28;letter-spacing:-.02em}
+h3{font-size:17px}
+.sub{color:var(--dim);max-width:82ch}
+small,.hint,footer{font-size:14px;color:var(--dim)}
+.tag{font-size:12px;font-weight:750;text-transform:uppercase;letter-spacing:.12em;color:var(--sea)}
+.panel,details{background:white;border:1px solid var(--line);border-radius:16px;padding:21px 24px;margin-top:17px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid>*{min-width:0}
+.control{margin:22px 0 0;gap:14px}
+.select{gap:4px}
+.select button{padding:8px 13px}
+b,output,.num,.stat,strong{font-variant-numeric:tabular-nums}
+.num{font-size:clamp(28px,3vw,38px);letter-spacing:-.04em;line-height:1.25;font-weight:650}
+.rule{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
+.stat{font-size:15px;margin-top:12px}
+.ok{color:var(--sea)}
+.bad{color:var(--bad)}
+.rail{position:relative;height:13px;border-radius:3px;background:#e7eeef;margin:14px 0 10px}
+.fill{display:block;background:var(--sea);height:100%;border-radius:3px}
+.fill.warn{background:#c36740}
+.tick{position:absolute;top:-5px;bottom:-5px;width:2px;background:var(--ink)}
+.big{font-size:22px;line-height:1.32;font-weight:600;letter-spacing:-.02em}
+.dark{background:var(--ink);color:white;border:0}
+.dark small,.dark .hint{color:#c6d8de}
+.dark .tag,.dark strong{color:#94f0cd}
+.dark .rule{border-color:#43606b}
+summary{font-weight:650;cursor:pointer}
+details[open] summary{margin-bottom:12px}
+details p+p{margin-top:9px}
+code{font:13px/1.5 ui-monospace,monospace;overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse;font-size:15px;margin:10px 0}
+td,th{text-align:right;font-variant-numeric:tabular-nums;padding:10px 4px;border-bottom:1px solid var(--line)}
+td:first-child,th:first-child{text-align:left}
+th{color:var(--dim);font-size:13px}
+.active{background:var(--mist);color:#04534d}
+.notice{padding:12px 16px;border-radius:10px;background:var(--mist);margin-top:15px}
+footer{margin-top:22px}
+[hidden]{display:none!important}
+label{display:block;font-size:15px;font-weight:550;margin-top:13px}
+@media(max-width:750px){.grid{grid-template-columns:1fr;gap:0}.wrap{padding-inline:15px}.panel,details{padding:16px}.select,nav{flex-wrap:wrap;gap:5px}nav button,.select button{font-size:13px;padding:8px 9px}.timer{top:0}header .wrap{padding-block:12px}.stat{gap:5px}.big{font-size:19px}main.wrap{padding-top:21px}td,th{font-size:13px}}
+@media print{header,button,.timer{display:none}.panel,details{break-inside:avoid}*{color:black!important}}
+</style>
+<header><div class="wrap">
+<div class="logo"><span class="icon" aria-hidden="true"></span>НИР · RAG и GraphRAG</div>
+<nav aria-label="Режим"><button aria-pressed="true" data-view="results">Результаты</button><button aria-pressed="false" data-view="example">Один вопрос</button></nav>
+</div></header>
+<main class="wrap">
+<section id="results">
+<p class="tag">E7 · Сохранённые результаты</p>
+<h1>Когда стоит выбрать граф?</h1>
+<p class="sub">До поиска правило C_Ridge по тексту вопроса прогнозирует, насколько изменится F1 при переходе от Dense к HippoRAG2. Проверяем качество и расход одновременно.</p>
+<div class="row control">
+<div class="select" aria-label="Режим проверки"><button data-mode="nested" aria-pressed="true">Вложенная проверка</button><button data-mode="transfer" aria-pressed="false">Перенос</button></div>
+<div class="select" aria-label="Набор оценки"><button data-set="musique" aria-pressed="true">MuSiQue</button><button data-set="hotpotqa" aria-pressed="false">HotpotQA</button></div>
+</div>
+<div id="source" class="hint" style="margin-top:12px"></div>
+<div id="result" aria-live="polite"></div>
+<details><summary>Откуда взяты числа и что ограничивает вывод?</summary>
+<p>Данные переноса из PR #65 ещё проходят ревью. Встроены публичные агрегаты по 300 вопросам разработки каждого набора. Вложенная проверка E7 использует пять внешних фолдов, внутри каждого четыре фолда для подбора. Между обучением и проверкой есть общие опорные фрагменты у 161 из 300 вопросов MuSiQue и 2 из 300 HotpotQA. При переносе правило и порог фиксируются на исходном наборе. Здесь нет независимой оценки на новых вопросах.</p>
+<p>Цена включает логические токены LLM на вопрос для чтения и фильтрации на готовых индексах. Эмбеддинги и построение индексов учитываются отдельно. На графиках вертикальная черта показывает границу. Все расчёты используют исходную точность, округление применяется только для вывода.</p>
+<p>Источники в репозитории · <code>8b21161 · results/summary/e7-targets.json</code> (datasets → point), <code>8571234 · results/summary/e7-transfer-paired.json</code> (sections → point) и <code>docs/E7_ABLATION.md</code> (95% интервалы по ID). Обозначения и правила — <code>docs/ROUTER_PROTOCOL.md</code>.</p>
+</details>
+</section>
+<section id="example" hidden>
+<p class="tag">Учебный пример · синтетические числа</p>
+<h1>Выбор до поиска</h1>
+<p class="sub">Вопрос, ответы, прогноз, порог и затраты придуманы для демонстрации. Они исключены из результатов исследования.</p>
+<div class="panel dark">
+<small>На входе только текст вопроса</small>
+<p class="big" style="margin:10px 0 18px">«На какой реке стоит город, в котором родилась писательница, написавшая роман „Янтарный мост“?»</p>
+<div class="rule row"><div><small>Прогноз ΔF1</small><div class="num">+0,18</div></div><div><small>Порог</small><div class="num">0,12</div></div><div><small>Выбранная ветка</small><div class="big"><strong>HippoRAG2</strong></div></div></div>
+</div>
+<div class="panel">
+<h2>Почему граф?</h2>
+<p class="sub" style="margin:8px 0 15px">TF-IDF описывает слова и соседние пары слов. Прогноз 0,18 строго выше порога 0,12. При равенстве выбираем Dense. Ответы и фактические затраты становятся известны после выбора.</p>
+<button class="primary" id="show" aria-expanded="false" aria-controls="outcomes">Показать обе ветки</button>
+<div id="outcomes" hidden>
+<table><thead><tr><th>Ветка</th><th>Ответ</th><th>Токены LLM</th><th>F1</th></tr></thead>
+<tbody><tr><td>Dense</td><td>Луна</td><td>1 000</td><td>0%</td></tr><tr class="active"><td>HippoRAG2 ✓</td><td>Ива</td><td>4 000</td><td>100%</td></tr></tbody></table>
+<p>Учебный эталон — «Ива». Итог выбранного ответа — <b>100% F1 за 4 000 токенов</b>. При прямом выборе оплачивается одна ветка. Чтобы увидеть оба исхода для исследования, нужна пара стоимостью 5 000 токенов.</p>
+<p class="notice">Один удачный ответ ничего не говорит о преимуществе отбора. Если на этом единственном вопросе потратить те же 4 000 токенов в среднем, случайная смесь тоже всегда выберет граф.</p>
+</div></div>
+<div class="panel"><p class="tag">Реальные агрегаты · E7 · MuSiQue</p>
+<h2>Как проверить пользу выбора на 300 вопросах?</h2>
+<p class="sub" style="margin-top:8px">Задайте долю случайных отправок в граф. Остальные вопросы идут в Dense. Сравните ожидаемый расход с ценой C_Ridge.</p>
+<div class="row rule"><label for="mix" style="margin:0">Вероятность графа <output id="prob"></output></label><button id="equal">Уравнять цену с C_Ridge</button></div>
+<input type="range" id="mix" min="0" max="100" step="any" value="0" style="width:100%;accent-color:var(--sea);margin:15px 0">
+<div id="mixture" aria-live="polite"></div>
+</div>
+</section>
+<footer>Локальная демонстрация · Все данные встроены · Модели и сеть не требуются</footer>
+</main>
+<script>
+'use strict';
+const data={"musique": {"d": 0.43015014615014613, "dc": 1499.02, "h": 0.5289126433733112, "hc": 4667.66, "nested": {"f": 0.5024362460151933, "c": 2815.33, "random": 0.4711778623690364, "share": 0.41333333333333333, "g": 0.031258383646156906, "ci": [0.86, 5.41]}, "transfer": {"f": 0.4439207554691426, "c": 2350.5933333333332, "random": 0.4566926088371837, "share": 0.27, "g": -0.012771853368041097, "threshold": 0.28323404749977427, "ci": [-3.25, 0.63]}}, "hotpotqa": {"d": 0.7094879060913544, "dc": 1400.6166666666666, "h": 0.7828321863321864, "hc": 4544.663333333333, "nested": {"f": 0.7127947843982326, "c": 2649.28, "random": 0.7386167082867581, "share": 0.39666666666666667, "g": -0.025821923888525444, "ci": [-4.06, -1.18]}, "transfer": {"f": 0.7385461071495555, "c": 2888.1, "random": 0.7441878981780601, "share": 0.47333333333333333, "g": -0.005641791028504595, "threshold": 0.16768479474840717, "ci": [-2.17, 1.07]}}};
+const el=id=>document.getElementById(id);
+const fmt=(v,d=2)=>v.toLocaleString('ru-RU',{minimumFractionDigits:d,maximumFractionDigits:d});
+const signed=(v,d=2)=>(v<0?'−':v>0?'+':'')+fmt(Math.abs(v),d);
+const pct=v=>fmt(100*v)+'%';
+let ds='musique',mode='nested';
+function select(attr,callback){
+  const group=document.querySelectorAll('[data-'+attr+']');
+  group.forEach(button=>button.onclick=()=>{
+    group.forEach(other=>other.setAttribute('aria-pressed',String(other===button)));
+    callback(button.dataset[attr]);
+  });
+}
+select('view',key=>{
+  for(const section of document.querySelectorAll('main>section'))section.hidden=section.id!==key;
+  window.scrollTo(0,0);
+});
+select('set',key=>{ds=key;update()});
+select('mode',key=>{mode=key;update()});
+const names={musique:'MuSiQue',hotpotqa:'HotpotQA'};
+function bar(label,value,target,unit,ok,delta){
+  return '<div class="panel"><h2>'+label+'</h2><div class="stat"><span class="num">'+fmt(value)+unit+'</span><span class="'+(ok?'ok':'bad')+'">'+delta+'</span></div><div class="rail"><span class="fill '+(ok?'':'warn')+'" style="width:'+value+'%"></span><span class="tick" style="left:'+target+'%"></span></div><small>Граница '+fmt(target)+'% · '+(ok?'выполнено':'условие нарушено')+'</small></div>';
+}
+function update(){
+ const m=data[ds],r=m[mode],transfer=mode==='transfer';
+ const from=ds==='musique'?'HotpotQA':'MuSiQue';
+ const quality=r.f/m.h,price=r.c/m.hc,delta=100*(r.f-.95*m.h),over=r.c-.6*m.hc;
+ const gain=(r.f-m.d)/(m.h-m.d);
+ el('source').textContent=(transfer?'Перенос '+from+' → '+names[ds]+' · порог источника '+fmt(r.threshold,6):'Вложенная проверка · '+names[ds]+' · порог каждого фолда')+' · 300 вопросов разработки';
+ el('result').innerHTML=`
+ <div class="grid">${bar('Качество от уровня Hippo',100*quality,95,'%',delta>=0,signed(delta,4)+' п.п. F1')}${bar('Расход от уровня Hippo',100*price,60,'%',over<=0,signed(over)+' токена')}</div>
+ <div class="panel dark"><div class="row"><div><p class="tag">Выигрыш при равной цене · G</p><div class="num">${signed(100*r.g)} п.п.</div></div><div><small>F1 маршрутизатора</small><p class="big">${pct(r.f)}</p></div><div><small>F1 случайной смеси</small><p class="big">${pct(r.random)}</p></div></div>
+ <p class="rule">${transfer?'В обоих направлениях переноса точечная разница отрицательна. Оба интервала включают ноль.':ds==='musique'?'На MuSiQue правило опережает смесь, но превышает бюджет. Качество чуть ниже цели, что скрывается при округлении.':'На HotpotQA правило экономит токены, но уступает смеси при той же цене.'}</p>
+ <small>Парный 95% интервал G по ID от ${signed(r.ci[0])} до ${signed(r.ci[1])} п.п.</small></div>
+ <div class="panel"><h2>Сколько качества сохранили?</h2>
+ <table><thead><tr><th>Стратегия</th><th>F1</th><th>Токены LLM / вопрос</th><th>Граф</th></tr></thead><tbody>
+ <tr><td>Dense</td><td>${pct(m.d)}</td><td>${fmt(m.dc)}</td><td>0%</td></tr>
+ <tr><td>HippoRAG2</td><td>${pct(m.h)}</td><td>${fmt(m.hc)}</td><td>100%</td></tr>
+ <tr class="active"><td>C_Ridge</td><td>${pct(r.f)}</td><td>${fmt(r.c)}</td><td>${pct(r.share)}</td></tr>
+ <tr><td>Случайная смесь</td><td>${pct(r.random)}</td><td>${fmt(r.c)}</td><td>${pct((r.c-m.dc)/(m.hc-m.dc))}</td></tr>
+ </tbody></table>
+ <p>Сохранили <b>${pct(quality)}</b> полного F1 графа и <b>${pct(gain)}</b> его прироста над Dense. Во втором случае сравниваем (F1 правила − F1 Dense) / (F1 графа − F1 Dense).</p>
+ <div class="notice"><b>Критерий 95/60 не подтверждён.</b> В основном сравнении усредняем отклонения от порогов с равными весами двух наборов. Для F1 нижняя граница 95% интервала должна быть ≥ 0, для токенов верхняя ≤ 0. В обоих случаях интервал пересекает ноль. Перенос рассматриваем отдельно.</div></div>`;
+}
+update();
+el('show').onclick=()=>{
+ const target=el('outcomes');
+ target.hidden=!target.hidden;
+ el('show').setAttribute('aria-expanded',String(!target.hidden));
+ el('show').textContent=target.hidden?'Показать обе ветки':'Скрыть исходы';
+};
+function mixture(){
+ const m=data.musique,r=m.nested,p=Number(el('mix').value)/100;
+ const price=m.dc+p*(m.hc-m.dc),f=m.d+p*(m.h-m.d);
+ el('prob').textContent=pct(p);
+ el('mix').setAttribute('aria-valuetext',pct(p));
+ el('mixture').innerHTML=`<div class="row"><b>Смесь · ${fmt(price)} токена · F1 ${pct(f)}</b><span>C_Ridge · ${fmt(r.c)} токена · F1 ${pct(r.f)}</span></div>
+ <p class="notice">${Math.abs(price-r.c)<1e-7?'Цена совпала. G = '+signed((r.f-f)*100)+' п.п. F1. Фактическая доля графа у правила '+pct(r.share)+'.':'Разница цены смеси и правила '+signed(price-r.c)+' токена на вопрос. Для сравнения G уравняйте цену.'}</p>
+ <p class="hint" style="margin-top:10px">Ожидание смеси по каждой метрике равно (1 − p) × Dense + p × Hippo. Вероятность p выбирается по средней цене. При разной длине ответов одинаковая доля графа может дать другую стоимость.</p>`;
+}
+el('mix').oninput=mixture;
+el('equal').onclick=()=>{const m=data.musique;el('mix').value=100*(m.nested.c-m.dc)/(m.hc-m.dc);mixture()};
+mixture();
+</script>
+</html>
