@@ -43,7 +43,7 @@ Other systems route repeatedly \citep{route} or jointly choose graph retrieval m
 
 The initial comparison used 500 questions each from MuSiQue \citep{musique} and HotpotQA \citep{hotpot}, with 5,500 passages per corpus. Mean Dense and graph F1 scores were 44.93 and 53.55 percent on MuSiQue, 72.03 and 77.70 on HotpotQA. Both graph failures on HotpotQA count as zero. We report paired 95\% intervals from 1,000 bootstrap replicates here and 10,000 in the development analysis.
 
-On MuSiQue the graph gain of 8.61 points $[5.24,11.98]$ cleared the five-point target, but query cost rose by $4{,}679.668/1{,}504.512=3.11$ times against a limit of three. On HotpotQA even the lower bound of the gain, 5.67 points $[3.37,8.28]$, exceeded the predicted two-point ceiling. Even the lower bound on graph LLM tokens per exact answer exceeded Dense for every positive query volume on both datasets under the E4 cost model. With no break-even point, these descriptive samples did not support our first hypothesis. This motivated testing selective graph use in E6 and E7. The samples overlap development.
+On MuSiQue the graph gain of 8.61 points $[5.24,11.98]$ cleared the five-point target, but query cost rose by $4{,}679.668/1{,}504.512=3.11$ times against a limit of three. On HotpotQA the estimated gain was 5.67 points (95\% CI $[3.37,8.28]$). The lower bound of 3.37 exceeded the predicted two-point ceiling. Even the lower bound on graph LLM tokens per exact answer exceeded Dense for every positive query volume on both datasets under the E4 cost model. With no break-even point, these descriptive samples did not support our first hypothesis. This motivated testing selective graph use in E6 and E7. The samples overlap development.
 
 We use the first 300 designated pairs in frozen order per dataset. Only the HotpotQA reader length failure enters development. It retains its measured cost and scores zero on EM and F1. Prior exposure precludes a fresh test on the other historical partitions. Table~\ref{tab:opportunity} contrasts correctness with improvement.
 
@@ -246,7 +246,7 @@ System development drew on all 600 pairs. Thresholds can exceed their intended b
 
 The archived fits used Python 3.12.6, NumPy 2.2.6 and scikit-learn 1.7.2. The public summaries include routing shares, fold settings and paired intervals. The README lists the table sources and figure checksums. An offline reader can inspect the operating points, recalculate the matched mixture from the two branch means and compare the published intervals with the stated thresholds. Random mixtures are analytical expectations. No additional question sampling or model calls were used in preparing this draft.
 
-Recomputing the routing intervals requires the saved paired costs, support annotations and per-question decisions. Those inputs remain private. Access is subject to separate authorization. Our findings concern the archived development evaluation, and the ablation and transfer results remain provisional pending review.
+Recomputing the routing intervals requires the saved paired costs, support annotations and per-question decisions. Those inputs remain private. Access is subject to separate authorization. The ablation and transfer reports are now part of the main repository. All results concern the archived development evaluation.
 
 Generative AI assisted with drafting, code and consistency checks. The author still needs to review the manuscript and the final disclosure before submission.
 

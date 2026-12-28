@@ -2,7 +2,7 @@
 
 [PDF, 10 pages](routing.pdf) · [LaTeX](routing.tex) · [Bibliography](routing.bib) · [Earlier introduction](../../docs/ROUTING_PREPRINT.md)
 
-Working draft for discussion. The supervisor agreed to the [retrospective analysis](https://github.com/SPStan/rag-graphrag-research/blob/b53c20ecb50239dfdea86af0c2cc57f900158ee3/results/summary/retrospective-c-ridge.json) on 300 + 300 development questions with frozen C_Ridge predictions. Neither hypothesis was confirmed. No independent evaluation or new model call took place. The [code and interpretation review](https://github.com/SPStan/rag-graphrag-research/pull/65#pullrequestreview-6527550271) found no objections. The updated branch [a877aa7](https://github.com/SPStan/rag-graphrag-research/tree/a877aa778cc3edd02440fd95253330de78f5a7cb) incorporates master with the same files as 8571234. [New CI](https://github.com/SPStan/rag-graphrag-research/actions/runs/52278929882) and final merge authorization are separate from that review.
+Working draft for discussion. The supervisor agreed to the [retrospective analysis](https://github.com/SPStan/rag-graphrag-research/blob/b53c20ecb50239dfdea86af0c2cc57f900158ee3/results/summary/retrospective-c-ridge.json) on 300 + 300 development questions with frozen C_Ridge predictions. Neither hypothesis was confirmed. No independent evaluation or new model call took place. [PR #65](https://github.com/SPStan/rag-graphrag-research/pull/65) merged into [master at 63415b1](https://github.com/SPStan/rag-graphrag-research/commit/63415b1fe323f6e0368d4206371e3e9d89c640c0). Its tree matches a877aa7. The [post-merge checks](https://github.com/SPStan/rag-graphrag-research/actions/runs/52346504672) passed.
 
 The [journal guidelines](https://cljournal.org/index.php/cljournal/about/submissions) allow short papers reporting negative results, typically up to 20 pages initially and 25 after revision. The earlier 15–25 page range was a planning estimate. This ten-page Short Paper covers one controlled comparison, its limitations and references within the project target of 8–10 pages.
 
@@ -27,7 +27,7 @@ shasum -a 256 -c SHA256SUMS
 
 ## How to check the numbers
 
-Use [master at 8b21161](https://github.com/SPStan/rag-graphrag-research/tree/8b21161592e512fd6be9aedd8047407c84ca51e3) for the main evaluation and [8571234](https://github.com/SPStan/rag-graphrag-research/tree/8571234fc61c68e3bc2b416a1532f00f8f86041a) for disagreement controls and transfer. Paths in the table are relative to the repository root. F1 is stored on a 0–1 scale. Multiply a difference by 100 for percentage points.
+Use [master at 63415b1](https://github.com/SPStan/rag-graphrag-research/tree/63415b1fe323f6e0368d4206371e3e9d89c640c0) for the main evaluation, disagreement controls and transfer. Paths in the table are relative to the repository root. F1 is stored on a 0–1 scale. Multiply a difference by 100 for percentage points.
 
 | Part of the paper | Evidence and calculation |
 |---|---|
@@ -42,4 +42,4 @@ The switch counts come from [retro52-oof-v1](https://github.com/SPStan/rag-graph
 
 ## Before submission
 
-SPStan is the repository handle used for this draft. The author should confirm the byline, affiliation, claims, bibliography and disclosure of AI help with writing and checks. The supervisor still needs to authorize merging #65. After completing the study, allow the first month for scientific review, the second for revisions and reproducibility checks, and the third for a final submission decision with the supervisor. No submission has been made.
+SPStan is the repository handle used for this draft. The author should confirm the byline, affiliation, claims, bibliography and disclosure of AI help with writing and checks. After completing the study, allow the first month for scientific review, the second for revisions and reproducibility checks, and the third for a final submission decision with the supervisor. No submission has been made.
