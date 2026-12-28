@@ -1,8 +1,11 @@
-"""Read-only inventory of frozen #48–51 inputs. Never fit, grade, or select questions."""
+"""Verify paired inputs and replay only the frozen external C_Ridge choices."""
 
 import argparse
 from collections import Counter
 import json
+import hashlib
+import math
+import os
 from pathlib import Path
 
 from scripts import e7_targets as targets
@@ -11,6 +14,7 @@ from scripts import routing_cost as cost
 from scripts.routing_cost import read_json
 
 SUMMARY = cost.ROOT / "results/summary"
+PLAN_SHA = "fc7d12cac76c51d55abd441c8f954124c17e6fa6f96d61c122ac4ae20af6d459"
 CONTROLS = {"C_Ridge", "C_Ridge_EM", "EA_logit_EM"}
 
 
@@ -141,7 +145,100 @@ def verify_cascade(folds, rows, report):
     )
 
 
-def audit(inputs):
+def frozen_choices(rows, predictions, ids, thresholds):
+    require(
+        len(ids) == len(rows) and set(ids) == rows.keys() == predictions.keys(),
+        "frozen order coverage",
+    )
+    totals = Counter()
+    selected = []
+    for q in ids:
+        p = predictions[q]
+        decision = p["C_Ridge"]
+        fold = p["fold"]
+        require(type(fold) is int and 0 <= fold < len(thresholds), "invalid fold")
+        threshold = thresholds[fold]
+        graph = decision["graph"]
+        require(
+            type(graph) is bool
+            and math.isfinite(decision["score"])
+            and targets.gate(decision["score"], threshold) == graph,
+            "C_Ridge drift",
+        )
+        row = rows[q]
+        dense, hippo = row["dense"], row["hippo"]
+        chosen = hippo if graph else dense
+        totals["graph"] += graph
+        totals["failed"] += chosen["status"] != "completed"
+        for key in ("f1", "em", "recall", "llm", "bge"):
+            totals[key] += chosen[key]
+        for op in ("reader", "filter"):
+            if op == "filter" and not graph:
+                continue
+            value = cost.operation_tokens(
+                chosen["usage"][op], "llm_input_tokens", "llm_output_tokens"
+            ).value
+            require(value is not None, "missing selected cost")
+            totals[op] += value
+        if graph:
+            totals["improved"] += hippo["f1"] > dense["f1"]
+            totals["worse"] += hippo["f1"] < dense["f1"]
+            totals["recall_only"] += (
+                hippo["recall"] > dense["recall"] and hippo["f1"] <= dense["f1"]
+            )
+        selected.append(
+            {
+                "question_id": q,
+                "fold": fold,
+                "score": decision["score"],
+                "threshold": threshold,
+                "graph": graph,
+                "dense": dense,
+                "hippo": hippo,
+            }
+        )
+    require(totals["llm"] == totals["filter"] + totals["reader"], "selected cost")
+    return {
+        "graph": totals["graph"],
+        "dense": len(ids) - totals["graph"],
+        "completed": len(ids) - totals["failed"],
+        "attempted_failed": totals["failed"],
+        "missing": 0,
+        "switches": {
+            "higher_f1": totals["improved"],
+            "lower_f1": totals["worse"],
+            "equal_f1": totals["graph"] - totals["improved"] - totals["worse"],
+            "higher_recall_without_higher_f1": totals["recall_only"],
+        },
+        "tokens_by_operation": {
+            "reader": totals["reader"],
+            "filter": totals["filter"],
+            "query_embedding": totals["bge"],
+        },
+        "mean": {k: totals[k] / len(ids) for k in ("f1", "em", "recall", "llm", "bge")},
+    }, selected
+
+
+def save_private(folder, records):
+    parent = folder.parent.resolve(strict=True)
+    require(
+        all(not (p / ".git").exists() for p in (parent, *parent.parents)),
+        "private output must stay outside Git",
+    )
+    folder = parent / folder.name
+    folder.mkdir(mode=0o700)
+    with open(
+        folder / "pairs.jsonl",
+        "x",
+        encoding="utf8",
+        newline="\n",
+        opener=lambda p, flags: os.open(p, flags, 0o600),
+    ) as stream:
+        for record in records:
+            print(json.dumps(record, sort_keys=True, allow_nan=False), file=stream)
+
+
+def audit(inputs, private_out=None):
     # The lock and restoration code are owned by #51. Fail closed until available.
     try:
         from scripts import e7_locked as locked
@@ -151,6 +248,9 @@ def audit(inputs):
             "Full verification needs the #51 code and lock. See docs/RETROSPECTIVE_INPUTS.md"
         ) from exc
     require(set(ablation.ARM) == CONTROLS, "unexpected #51 controls")
+    plan = read_json(SUMMARY / "retrospective-plan.json", PLAN_SHA)
+    for file, digest in plan["sha256"].items():
+        read_json(SUMMARY / file, digest)
     snapshot = inputs / "training"
     private = inputs / ".cache/decisions51"
     lock = read_json(locked.PROOF)
@@ -176,8 +276,31 @@ def audit(inputs):
     )
     require(ner["min_entities"] == cascade.NER_MIN_ENTITIES, "NER threshold")
     report = read_json(SUMMARY / "e7-targets.json")
+    require(
+        plan["inputs"].keys() == sets.keys()
+        and report["snapshot_sha256"] == plan["snapshot_sha256"],
+        "frozen sources",
+    )
+    details = []
     result = {}
     for name, (rows, folds, _) in sets.items():
+        pin = plan["inputs"][name]
+        split = read_json(
+            cost.ROOT / f"data/ids/{name}_comparison_split.json", pin["split_sha256"]
+        )
+        ids = split["signal_tuning_ids"]
+        require(
+            len(ids) == plan["n_per_dataset"]
+            and set(ids).isdisjoint(
+                split["signal_check_ids"] + split["legacy_holdout_reserved_ids"]
+            ),
+            "sample leakage",
+        )
+        require(
+            pin["fold_sha256"] == cascade.digest(folds)
+            and pin["decision_sha256"] == report["datasets"][name]["decision_sha256"],
+            "frozen folds or decisions",
+        )
         source, groups, meta = targets.inputs(inputs / "e2", name)
         require(source == rows and folds == groups, "E2 or fold mismatch")
         require(
@@ -216,11 +339,52 @@ def audit(inputs):
             "nested_51": len(rows) * len(ablation.ARM),
             "branches": {k: inventory(rows, k) for k in ("dense", "hippo")},
         }
-    return result
+        policy, records = frozen_choices(rows, predictions, ids, pin["thresholds"])
+        for field, value in policy["mean"].items():
+            require(
+                math.isclose(
+                    value,
+                    report["datasets"][name]["point"]["C_Ridge." + field],
+                    rel_tol=0,
+                    abs_tol=1e-9,
+                ),
+                "C_Ridge summary drift",
+            )
+        result[name]["C_Ridge"] = policy
+        details.extend(dict(dataset=name, **record) for record in records)
+    if private_out is not None:
+        save_private(private_out, details)
+    return {
+        "run_id": plan["run_id"],
+        "plan_sha256": PLAN_SHA,
+        "study_commit": plan["study_commit"],
+        "script_sha256_lf": hashlib.sha256(
+            Path(__file__).read_text(encoding="utf8").encode()
+        ).hexdigest(),
+        "sample": "retrospective_development",
+        "main": plan["main"],
+        "model_requests": 0,
+        "fits": 0,
+        "python": report["config"]["python"],
+        "versions": report["config"]["versions"],
+        "datasets": result,
+    }
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--inputs", required=True, type=Path)
+    parser.add_argument(
+        "--private-out",
+        type=Path,
+        help="New private directory outside Git, with an existing parent",
+    )
     args = parser.parse_args()
-    print(json.dumps(audit(args.inputs.resolve(strict=True)), indent=2))
+    print(
+        json.dumps(
+            audit(args.inputs.resolve(strict=True), args.private_out),
+            indent=2,
+            sort_keys=True,
+            allow_nan=False,
+        )
+    )

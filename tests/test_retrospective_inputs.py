@@ -117,3 +117,66 @@ def test_cascade_replays_each_threshold_without_tuning():
     report["folds"].reverse()
     with pytest.raises(ValueError, match="E6 route"):
         audit.verify_cascade(folds, rows, report)
+
+
+def test_only_saved_held_predictions_charge_the_selected_branch():
+    usage = {"llm_input_tokens": 2, "llm_output_tokens": 1}
+    d = dict(
+        status="completed",
+        f1=0.5,
+        em=0,
+        recall=0.4,
+        bge=1,
+        llm=3,
+        usage={"reader": usage},
+    )
+    h = dict(
+        status="attempted_failed",
+        f1=0,
+        em=0,
+        recall=0.8,
+        bge=1,
+        llm=6,
+        usage={"reader": usage, "filter": usage},
+    )
+    rows = {q: dict(dense=d, hippo=h) for q in ["a", "b"]}
+    pred = {
+        q: dict(fold=i, C_Ridge=dict(graph=i == 1, score=0.2))
+        for i, q in enumerate(rows)
+    }
+    summary, records = audit.frozen_choices(rows, pred, ["b", "a"], [0.2, 0.1])
+    assert records[0]["question_id"] == "b" and summary["graph"] == 1
+    assert summary["attempted_failed"] == 1 and summary["mean"]["llm"] == 4.5
+    assert (
+        summary["mean"]["f1"] == 0.25
+        and summary["switches"]["higher_recall_without_higher_f1"] == 1
+    )
+    with pytest.raises(ValueError, match="coverage"):
+        audit.frozen_choices(rows, pred, ["b", "b"], [0.2, 0.1])
+    with pytest.raises(ValueError, match="drift"):
+        audit.frozen_choices(rows, pred, ["a", "b"], [0.2, 0.2])
+
+
+def test_private_rows_never_overwrite_or_enter_git(tmp_path):
+    root = tmp_path / "repo"
+    root.mkdir()
+    (root / ".git").touch()
+    with pytest.raises(ValueError, match="outside Git"):
+        audit.save_private(root / "out", [{}])
+    assert not (root / "out").exists()
+    path = tmp_path / "new"
+    audit.save_private(path, [{"fold": 1}])
+    with pytest.raises(FileExistsError):
+        audit.save_private(path, [])
+    assert json.loads((path / "pairs.jsonl").read_text()) == {"fold": 1}
+
+
+def test_approved_plan_is_fixed():
+    plan = audit.read_json(audit.SUMMARY / "retrospective-plan.json", audit.PLAN_SHA)
+    assert (
+        plan["main"] == "C_Ridge"
+        and plan["model_calls_allowed"] == 0
+        and not plan["fit_allowed"]
+    )
+    assert set(plan["inputs"]) == {"musique", "hotpotqa"}
+    assert all(len(ds["thresholds"]) == 5 for ds in plan["inputs"].values())
