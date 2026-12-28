@@ -45,4 +45,4 @@ python -B -m scripts.check_retrospective_inputs --inputs "$INPUTS"
 2. Для независимого варианта нужны полная история Windows из #45, успешный `scripts.check_history_admission`, подтверждение списка, порядка, версий и лимита. Частичная история E2 на Mac отклонена даже при совпадении хешей 212 и 133 кандидатов.
 3. После решения по #52 сформировать отдельную приватную таблицу по ID и публичную сводку со счётчиками выполнения. Закрытые журналы, тексты и решения остаются у владельца данных.
 
-См. [протокол](ROUTER_PROTOCOL.md), [исходы и пороги](E7_TARGETS.md), [проверку переноса](E7_ABLATION.md).
+См. [протокол](ROUTER_PROTOCOL.md), [исходы и пороги](E7_TARGETS.md), [проверку переноса из #65](https://github.com/SPStan/rag-graphrag-research/blob/8571234fc61c68e3bc2b416a1532f00f8f86041a/docs/E7_ABLATION.md).
