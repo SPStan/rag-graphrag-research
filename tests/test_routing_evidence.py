@@ -50,6 +50,8 @@ def test_modified_study_rejected(tmp_path):
 def test_report_includes_paired_control_intervals():
     data = report.reports()
     text = report.render(data)
+    assert "retro52-oof-v1" in text
+    assert "До согласования" not in text
     assert "превысил лимит на 14,73" in text
     assert "53,77 | -104,70 … 208,74 | -133,57 … 241,08 | 0 / 0" in text
     assert "0,22 | -1,68 … 2,09 | -1,81 … 2,12 | 0 / 0" in text

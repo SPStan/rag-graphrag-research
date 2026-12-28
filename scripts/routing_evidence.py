@@ -185,12 +185,14 @@ def render(data):
         "Протокол [#46](../../docs/ROUTER_PROTOCOL.md). Для воспроизведения из корня используйте "
         + (
             "`python -B -m scripts.routing_evidence --study ../study51/results/summary`, где `../study51` — отдельная копия "
-            "[PR #65](https://github.com/SPStan/rag-graphrag-research/pull/65) на `8571234`."
+            "[PR #65](https://github.com/SPStan/rag-graphrag-research/pull/65) на `a877aa7`."
             if "study" in data
             else "`python -B -m scripts.routing_evidence`."
         ),
         "Команда читает сохранённые оценки и интервалы без повторного обучения или генерации выборок. "
-        "До согласования режима #52 итоговая проверка гипотезы остаётся открытой.",
+        "Согласованная [ретроспектива #52](https://github.com/SPStan/rag-graphrag-research/blob/b53c20ecb50239dfdea86af0c2cc57f900158ee3/results/summary/retrospective-c-ridge.json) "
+        "использует сохранённые внешние прогнозы C_Ridge на тех же 300 + 300 вопросах (retro52-oof-v1). "
+        "Она не добавляет независимых наблюдений. Фактические часы автора не зафиксированы.",
         "",
         "## Четыре условия протокола #46",
         "",
@@ -252,7 +254,7 @@ def render(data):
     if "study" in data:
         lines += [
             "",
-            "Две дополнительные строки по расхождениям EM взяты из вложенных фолдов PR #65 (8571234, на ревью). "
+            "Две дополнительные строки по расхождениям EM взяты из вложенных фолдов PR #65 (a877aa7, на ревью). "
             "Перенос порогов сюда не входит.",
         ]
     for ds in ("musique", "hotpotqa"):
