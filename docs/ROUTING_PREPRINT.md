@@ -1,15 +1,9 @@
 # Which Training Target Should Route a Query to Graph RAG?
 
-Working draft for the **Short Paper** section of *Computational Linguistics*.
-The journal covers focused empirical NLP studies. This study has one question,
-a controlled comparison and an explicit negative-result criterion. The
-journal asks for an English, single-spaced PDF, an informative abstract of
-roughly 150–250 words and author information on the first page. Its Short
-Paper guidance is 15–25 journal pages. The final manuscript should use the
-current CLV3 shortpaper layout. This repository draft contains the opening.
-Any submission remains subject to agreement with the supervisor.
-[Submission guidelines](https://www.cljournal.org/submissions.html) ·
-[CLV3 manual](https://cljournal.org/Docs/COLI-manual3.0.pdf)
+The [working paper](../paper/routing/routing.pdf) expands the original opening
+below. The [source and build instructions](../paper/routing/README.md) use the
+clv2025 template for *Computational Linguistics*. The paper reports development
+results. Submission requires author and supervisor review.
 
 ## 1 Introduction
 

@@ -1,0 +1,255 @@
+\documentclass[final]{clv2025}
+\usepackage{booktabs}
+\jyear{2026}
+\jinfo{Working paper, December 2026}
+\dochead{Short Paper}
+\renewcommand{\footmark}{Research draft, 27 December 2026}
+\runningtitle{Routing to Graph RAG}
+\runningauthor{Working draft}
+\hypersetup{hidelinks}
+\begin{document}
+\title{Which Training Target Should Route a Query to Graph RAG?}
+\author{SPStan}
+\affilblock{\affil{Project draft for discussion}}
+\maketitle
+
+\begin{abstract}
+Graph retrieval can improve an answer at a substantial cost in language model tokens. We ask whether a router should predict an error of the cheaper system or the signed improvement in answer F1 from switching systems. We compare these targets with the change in passage recall, using the same ridge estimator, question features, folds and tuning budget. The study reuses paired Dense and HippoRAG~2 outcomes for 300 development questions from each of MuSiQue and HotpotQA. Predicting F1 improvement instead of Dense error changes mean F1 by $+3.28$ percentage points on MuSiQue and $-2.50$ on HotpotQA. The equally weighted difference is $+0.39$ points with a paired 95\% interval of $[-1.60,2.34]$. Relative to random routing at the same expected token cost, the corresponding gain is $+0.27$ points $[-1.07,1.61]$. The paired intervals do not establish the joint requirement to retain 95\% of graph F1 within 60\% of graph token use. When the rule travels between datasets, both estimated gains are negative and their intervals span zero. These retrospective results show why a comparison under a shared budget needs an additional comparison at matched expenditure.
+\end{abstract}
+
+\section{Introduction}
+
+A system answering a multihop question can take a cheap route directly to passages or spend extra tokens selecting facts on a graph. A designer who knows that the cheap route will fail still faces a second question. Can the expensive route repair this particular answer?
+
+The distinction matters even when the graph system is stronger on average. In the MuSiQue development sample studied here, the Dense reader failed to match the reference exactly on 203 questions. The graph reader supplied an exact answer in 42 of those cases. In the other 161 cases, neither system achieved an exact match. An error detector can identify a large population of difficult questions while directing much of the budget toward questions that neither system solves. Retrieval quality gives another possible signal, but the graph improved passage recall without improving answer F1 on 44 questions in that sample.
+
+We study a decision that precedes retrieval. A router can observe the question text and choose either Dense or HippoRAG~2. It has no access to the actual token cost, evidence, answer, or reference label for that question at decision time. The training data contain both outcomes. This permits three forms of supervision under one evaluation procedure. We predict Dense error, improvement in passage recall, or signed improvement in answer F1. The third target retains both losses and ties.
+
+Our comparison has two parts. First, we hold the estimator and feature family fixed while changing the supervised target. Second, we ask how much quality a router adds beyond spending the same expected number of tokens at random. These quantities can differ because the same spending ceiling permits policies to spend different amounts. A further comparison moves a trained rule and its numerical threshold together across datasets.
+
+The available questions informed system development. We therefore estimate performance within this development setting using held-out folds and report the limitations of that estimate. Evidence for generalization to a fresh, protected sample remains outstanding.
+
+\section{Related Work}
+
+HippoRAG~2 combines graph structure with passage retrieval to support multi-step reasoning \citep{hippo}. Choosing evidence also consumes tokens. \citet{r2} route queries between retrieval systems and may rewrite uncertain queries. Their supervision uses the ranks of supporting documents. We use the change in passage recall at a fixed depth as a simpler retrieval-oriented target and keep the query unchanged.
+
+\citet{ea} use disagreement in answer correctness to construct training examples for adaptive graph retrieval. We test a restricted adaptation of that idea by retaining only training rows on which exact match differs. We compare signed F1 regression on this subset with the same regression on all pairs. A further control uses logistic classification on the disagreement subset. The change to classification affects both the response variable and the estimator. We make no claim to reproduce their full architecture or their fusion strategy.
+
+Other systems route repeatedly during reasoning \citep{route} or jointly choose graph retrieval methods and generators \citep{router}. Our setting fixes both retrieval systems and the reader. The narrower decision makes it possible to identify changes in quality and cost due to the choice of training target under a common procedure. We compare only systems evaluated on the same saved answers.
+
+\section{Paired data and cost}
+
+\subsection{From full samples to development folds}
+
+We use MuSiQue \citep{musique} and HotpotQA \citep{hotpot}, with a fixed corpus of 5,500 passages per dataset. A previous evaluation recorded outcomes on 500 questions per dataset. On those descriptive samples, the mean F1 of Dense and HippoRAG~2 was 44.93 and 53.55 percent on MuSiQue, and 72.03 and 77.70 percent on HotpotQA. HippoRAG~2 completed 498 of the 500 HotpotQA questions. Both failures remain in the denominator with zero answer scores. The corresponding query costs were about 1,505 and 4,680 language model tokens on MuSiQue and 1,398 and 4,533 on HotpotQA. The larger samples motivate the routing question. Their overlap with development precludes using them as an independent test.
+
+The routing study uses only the first 300 designated development questions in the frozen order for each dataset. Both methods contributed one recorded outcome for each question. Of the two HotpotQA graph failures, only the reader length failure enters development. The filtering failure is outside these 300 pairs. We retain its measured cost and assign zero exact match (EM) and F1, keeping all 300 questions. Prior exposure rules out the remaining historical partitions as fresh tests. Table~\ref{tab:opportunity} shows why correctness and improvement lead to different labels.
+
+\begin{table}[tb]
+\caption{Opportunities for switching on the 300 paired development questions in each dataset. The first three rows partition the questions. Later rows may overlap.}
+\label{tab:opportunity}
+\centering\small
+\begin{tabular}{lrr}
+\toprule
+Event & MuSiQue & HotpotQA\\
+\midrule
+Higher answer F1 with graph & 54 & 38\\
+Equal answer F1 & 225 & 254\\
+Lower answer F1 with graph & 21 & 8\\
+\midrule
+Dense EM is zero & 203 & 124\\
+Graph repairs a Dense EM error & 42 & 33\\
+Same EM, different answer F1 & 21 & 7\\
+Higher recall without higher F1 & 44 & 19\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{What a token measures}
+
+Both branches use the same recorded reader configuration, \texttt{iairlab/qwen3.8-27b}, with the \texttt{shared-answer-only-v1} prompt. The reader receives the top five passages in their original retrieval order. The recorded settings specify temperature zero, seed 42, thinking disabled and a 512-token output cap. Both branches use BGE-M3 embeddings. We use normalized exact match and token F1 for the final answer and recall at five for supporting passages. The manifests document the requested model and prompt. A new run would require separate verification of the provider revision and tokenizers.
+
+Our cost measure counts logical language model input and output tokens per question on existing indexes. Dense incurs the reader cost. The graph path adds fact filtering to its reader cost. Embedding tokens are counted separately. For a direct choice we charge only the selected branch. For a cascade we charge Dense on every question and add graph processing whenever the policy escalates. An offline comparison reuses the same outcomes for all policies, so the logical charges describe hypothetical service costs. Replaying saved decisions did not issue those requests again.
+
+On MuSiQue, the development totals are 449,706 Dense reader tokens, 469,440 graph reader tokens and 930,858 filter tokens. On HotpotQA the corresponding totals are 420,185, 431,245 and 932,154. Thus, even with the same reader, the average cost of switching includes a substantial filtering component. Token counts omit CPU time for scoring a text model or running a named-entity recognizer. They also do not measure end-to-end latency or monetary cost.
+
+\section{Choosing and evaluating a router}
+
+\subsection{Targets, folds and thresholds}
+
+Let $D$ and $H$ denote Dense and HippoRAG~2. For question $i$, write $e_{mi}$ for exact match, $f_{mi}$ for answer F1 and $r_{mi}$ for passage recall for method $m$. The three training targets are
+\[
+ A_i=1-e_{Di},\qquad B_i=r_{Hi}-r_{Di},\qquad C_i=f_{Hi}-f_{Di}.
+\]
+Each target uses ridge regression with an intercept, the same feature extraction and the same candidate regularization strengths of 10, 1 and 0.1. The score from A ranks questions by predicted error and may lie outside the unit interval. We also retain a logistic error model as a secondary baseline.
+
+Our only input is the question. We normalize Unicode and case, form word unigrams and bigrams, and use sublinear term frequency and inverse document frequency with unit-length normalization. Terms must occur in at least two training questions. We retain at most 10,000 features. Each training split supplies its own vocabulary and document frequencies.
+
+The archived analysis groups identical normalized questions. It assigns groups to five outer folds with 60 questions each, using seed 42 and a deterministic ordering. For each held-out fold, the other 240 questions supply four inner folds of 60. Each inner model trains on 180 examples. For each regularization strength, the 240 inner predictions define empirical score quantiles at five-percentile intervals, including the end points. Always-Dense and always-graph choices complete the grid.
+
+The selected setting maximizes mean answer F1 within 60\% of the graph token cost on the available training questions. Ties favor lower cost, less graph use, stronger regularization and a higher threshold, in that order. If the budget is infeasible, the policy falls back to Dense and records this fact. After refitting on 240 examples we send a question to the graph only if the score strictly exceeds the numerical threshold. A tie selects Dense. The two constant policies ignore the score. The held-out fold supplies no information for choosing that threshold. For C, two of five outer folds on each dataset exceed the local cost ceiling. All 300 questions remain in the estimates.
+
+\subsection{Baselines and a matched-price comparison}
+
+The entity rule routes a question to the graph when the archived recognizer marks at least two entities. The cascade first runs Dense, then compares the negative top passage cosine similarity with a threshold chosen on the training part of each outer split. With a numerical threshold, missing scores would leave the answer with Dense. No score was missing here. By the time the cascade decides, it has already paid for the Dense answer.
+
+Write $F_m$ and $L_m$ for average F1 and average language model tokens. A random router chooses the graph independently of question content with probability $p$. Its expected token cost is $(1-p)L_D+pL_H$. For a policy $P$, we compute within each dataset
+\[
+ p_P=\frac{L_P-L_D}{L_H-L_D},\qquad
+ G(P)=F_P-\big[(1-p_P)F_D+p_P F_H\big].
+\]
+We also compute the expectation at the same graph share as $P$. The two controls serve different purposes. A router might send questions with unusually long prompts to the graph, or pay for two branches. In either case, matching the frequency of graph use alone need not match the token bill.
+
+An expected price outside the interval between the two constant policies has no such random control. For tied branch prices, the protocol uses an equal mixture if the target price is identical. An unmatched replicate counts as invalid and prevents reporting a confirming interval for that contrast.
+
+A hindsight oracle provides an upper bound for direct routing. It sees each pair of outcomes and can spend the extra tokens exactly where they increase F1. On both development samples the best direct choices already fit the 60\% cap, with ties resolved in favor of the cheaper option. The direct oracle reaches 57.78\% F1 on MuSiQue and 79.92\% on HotpotQA. This bound describes the available answers. It does not establish how much of the difference can be predicted from question text.
+
+\subsection{Four requirements and uncertainty}
+
+Our primary rule is C. We give the two datasets equal weight and test the mean of their margins. The protocol first requires its mean answer F1 to reach 95\% of graph F1 and its mean language model expenditure to stay within 60\% of graph cost. We define the margins $Q=F_C-0.95F_H$ and $T=L_C-0.60L_H$. Success requires a nonnegative lower 95\% bound for $Q$ and a nonpositive upper bound for $T$. The quality criterion refers to the full F1 of the graph system. Retaining the gain over Dense would instead use $(F_C-F_D)/(F_H-F_D)$, which has a different denominator.
+
+Two further requirements concern selection. Lower 95\% bounds must reach 0.01 on the unit F1 scale for both $F_C-F_A$ and $G(C)$. One percentage point corresponds to three full F1 units across 300 questions within one dataset. If the initial joint test fails, subsequent comparisons remain descriptive. C remains the primary rule throughout.
+
+The archived procedure uses 10,000 paired percentile bootstrap replicates with PCG64 and seed 42. Each replicate resamples the same question indices across methods within a dataset. It recomputes costs, graph reference values and the matched mixture, then averages the two dataset results with equal weights. For a sensitivity analysis, each connected component of questions that share supporting passages becomes a sampling unit. We resample as many components as observed and average over the resulting number of questions. All archived matched-cost replicates for C were feasible. The intervals condition on the fitted rules and omit retraining variation.
+
+\section{Development results}
+
+\subsection{An average that hides a reversal}
+
+Table~\ref{tab:policies} compares the policies at their observed operating points. MuSiQue favors C over A by 3.28 percentage points, with a paired interval from $-0.03$ to $6.58$. C spends 112.27 more tokens per question. On HotpotQA, C spends 4.73 fewer tokens and loses 2.50 points, with an interval from $-4.79$ to $-0.37$. On HotpotQA A and C have the same graph share of 39.67\%. The difference comes from the questions they select.
+
+\begin{table}[tb]
+\caption{Saved development outcomes. F1 and graph use are percentages. Cost is mean language model tokens per question, rounded here to whole tokens. The mixture matches the observed cost of C in expectation within each dataset.}
+\label{tab:policies}
+\centering\small
+\begin{tabular}{lrrrrrr}
+\toprule
+&\multicolumn{3}{c}{MuSiQue}&\multicolumn{3}{c}{HotpotQA}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Rule & F1 & Graph & Cost & F1 & Graph & Cost\\
+\midrule
+Dense & 43.02 & 0.00 & 1,499 & 70.95 & 0.00 & 1,401\\
+HippoRAG 2 & 52.89 & 100.00 & 4,668 & 78.28 & 100.00 & 4,545\\
+Cascade & 42.61 & 20.67 & 2,470 & 72.45 & 24.67 & 2,523\\
+Entity count & 47.06 & 53.00 & 3,182 & 75.06 & 68.33 & 3,552\\
+A, Dense error & 46.96 & 37.67 & 2,703 & 73.78 & 39.67 & 2,654\\
+B, recall gain & 48.51 & 34.67 & 2,598 & 74.14 & 41.00 & 2,685\\
+C, answer gain & 50.24 & 41.33 & 2,815 & 71.28 & 39.67 & 2,649\\
+Matched mixture & 47.12 & 41.54 & 2,815 & 73.86 & 39.72 & 2,649\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[tb]
+\centering
+\includegraphics[width=\linewidth]{figures/frontier.pdf}
+\caption{Quality and expenditure relative to always using the graph. Steps show the best observed F1 among the seven labeled rules at each budget. E6 is the cascade and NER is the entity rule. The shaded region requires at least 95\% of graph F1 and no more than 60\% of token cost. The vertical scales differ.}
+\label{fig:frontier}
+\end{figure}
+
+The macro F1 scores are 60.37\% for A, 61.32\% for B and 60.76\% for C. B has the highest observed macro score among these three. The experiment did not designate B as an alternative primary winner. Choosing it after comparing these results would require a new validation sample. The question-level interval for B's macro F1 is $[57.95,64.72]$ percent.
+
+\subsection{How close did C come to the budget and quality targets?}
+
+On MuSiQue, C lies close to the corner of the shaded region in Figure~\ref{fig:frontier}. The quality margin is $-0.0031$ percentage points. Rounding to two decimal places hides this shortfall. Its mean token use exceeds the limit by 14.73. On HotpotQA, C costs 77.52 tokens less than the limit but falls short of the quality target by 3.09 points. Table~\ref{tab:intervals} shows why the mean saving across datasets cannot by itself establish compliance.
+
+\begin{table}[tb]
+\caption{Equally weighted means of the two development samples and paired 95\% intervals. Quality differences are in percentage points. Token differences are per question. The last row compares the two policies after each is matched to its own random baseline.}
+\label{tab:intervals}
+\centering\small
+\begin{tabular}{lrrr}
+\toprule
+Quantity & Mean & Question IDs & Components\\
+\midrule
+$Q$ & $-1.55$ & $[-3.79,0.68]$ & $[-3.82,0.66]$\\
+$T$ & $-31.39$ & $[-153.60,90.78]$ & $[-172.37,114.48]$\\
+$F_C-F_A$ & $0.39$ & $[-1.60,2.34]$ & $[-1.66,2.36]$\\
+$G(C)$ & $0.27$ & $[-1.07,1.61]$ & $[-1.12,1.61]$\\
+$L_C-L_A$ & $53.77$ & $[-104.70,208.74]$ & $[-133.57,241.08]$\\
+$G(C)-G(A)$ & $0.22$ & $[-1.68,2.09]$ & $[-1.81,2.12]$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The macro intervals for $Q$ and $T$ both cross zero. The joint requirement remains unconfirmed. The intervals for both selection gains include zero and one percentage point. On MuSiQue the matched-cost gain is 3.13 points $[0.86,5.41]$. Its lower bound misses the one-point requirement. HotpotQA shows a loss of 2.58 points $[-4.06,-1.18]$ at equal cost. These are descriptive contrasts after the joint test failed.
+
+
+C keeps 94.9942\% of the graph's total F1 on MuSiQue. Relative to the improvement available above Dense, it keeps only 73.19\%. On HotpotQA these figures are 91.05\% and 4.51\%. A high Dense score makes the first ratio less sensitive to missed gains. The protocol uses the first definition through the additive margin $Q$.
+
+\subsection{What the price control changes}
+
+On MuSiQue, the cascade sends 20.67\% of questions to the graph. A direct random mixture at that share reaches 45.06\% F1. Once we charge the cascade for both branches, its 2,470 tokens buy a direct random policy with 30.64\% graph use and 46.04\% expected F1. The cascade reaches 42.61\%. The entity rule trails its price control by 1.20 and 0.91 points on MuSiQue and HotpotQA, respectively. It exceeds both budgets. The best feasible constant rule stays with Dense on both datasets.
+
+For C on HotpotQA, the cost-matched random router uses the graph on 39.72\% of questions in expectation. It achieves 73.86\% F1, compared with 71.28\% for C. A and C each select 119 graph answers, but A spends 2,654.01 tokens and C spends 2,649.28. Equal counts mask a difference in the token lengths of the chosen outcomes. Matching each rule to its own price removes this small spending advantage of C. The resulting difference in gains is $-2.49$ points on HotpotQA and $+2.93$ on MuSiQue. The macro interval in Table~\ref{tab:intervals} crosses zero.
+
+\subsection{Separating the training sample from the prediction target}
+
+The comparisons below use the saved analysis from pull request 65, still under review. Figure~\ref{fig:contrasts} groups the contrasts by the dataset on which the rule was evaluated. The first two rows use the original nested predictions. They compare C with the error target A and with the random mixture. The next two rows separate two choices that would otherwise change together.
+
+\begin{figure}[tb]
+\centering
+\includegraphics[width=\linewidth]{figures/contrasts.pdf}
+\caption{Paired differences in F1. Each dot compares two rules on the same questions. Lines show 95\% intervals using question IDs or connected support components. The last row compares transferred C with a destination mixture of equal cost. EA is the logistic model on EM disagreements.}
+\label{fig:contrasts}
+\end{figure}
+
+First we retain ridge regression and the signed F1 target but restrict the fitting rows to questions where the two EM scores differ. There are 54 such pairs on MuSiQue and 39 on HotpotQA before folding. Only the rows used for fitting are filtered. Validation and evaluation keep all questions. On MuSiQue the restriction lowers F1 by 3.05 points, with an ID interval of $[-5.62,-0.62]$. On HotpotQA the change is $+1.77$ points $[-0.21,3.89]$. Restricting the rows removes partial-answer differences as well as ties. A smaller sample and a different mix of examples both contribute to this comparison.
+
+Second, on those same disagreements we predict a graph EM win by logistic regression. The change from the restricted regression is $-0.39$ points on MuSiQue and $+1.57$ on HotpotQA. This contrast changes the label and the estimator together. To isolate the estimator more closely, we can keep the Dense EM error label and all rows. Replacing ridge A with logistic A then changes F1 by $-1.43$ and $-0.11$ points, respectively. None of these secondary comparisons can replace the primary test.
+
+\subsection{Moving the trained rule across datasets}
+
+In the transfer analysis, five source folds supply predictions for choosing the threshold and regularization. After a normalized duplicate check against destination questions, all 300 source questions remain for the final fit. Both directions select a ridge penalty of 0.1. We freeze the vocabulary, weights and threshold before using the receiving set. We charge the selected branches at destination prices without recalibration. These thresholds play no role in the nested procedure above.
+
+\begin{table}[tb]
+\caption{Transfer of C on 300 development questions per destination. Thresholds are rounded for display. Cost and excess over the destination limit are LLM tokens per question. Positive excess means overspending. $G$ and its paired 95\% ID interval are in percentage points.}
+\label{tab:transfer}
+\centering\small
+\begin{tabular}{lrrrrr}
+\toprule
+Source $\to$ target & Threshold & F1 (\%) & Cost & Excess & $G$ [95\% CI]\\
+\midrule
+MuSiQue $\to$ HotpotQA & 0.167685 & 73.85 & 2,888.10 & $+161.30$ & $-0.56$ [$-2.17,1.07$]\\
+HotpotQA $\to$ MuSiQue & 0.283234 & 44.39 & 2,350.59 & $-450.00$ & $-1.28$ [$-3.25,0.63$]\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The MuSiQue rule sends 142 questions to the graph on HotpotQA, spending 63.55\% of the graph reference. In reverse, only 81 questions take the graph path, spending 50.36\% of the reference. Both estimates of $G$ are negative (Table~\ref{tab:transfer}). Both intervals include zero. The observed change in budget compliance demonstrates that a threshold which worked at the source need not control expenditure at the destination.
+
+\subsection{Paying for the indexes}
+
+Figure~\ref{fig:lifetime} spreads each required index build over $N$ questions at the observed traffic mix. For each accounting channel we add the mean query cost to the sum of distinct required build costs divided by $N$. A direct router using both branches needs both indexes. Charging a fraction of the graph build according to its traffic share would understate the fixed work.
+
+\begin{figure}[tb]
+\centering
+\includegraphics[width=\linewidth]{figures/lifetime.pdf}
+\caption{Mean language model tokens per question including index construction, on a logarithmic scale. Hippo and C include only the known portion of graph construction. The curves are projections for a fixed question mix. The operating budget applies to the existing indexes in Figure~\ref{fig:frontier}.}
+\label{fig:lifetime}
+\end{figure}
+
+On MuSiQue the known minimum for C drops from 77,254 to 10,259, 3,560 and 2,890 language model tokens per question as $N$ rises from 100 to 1,000, 10,000 and 100,000. On HotpotQA the corresponding minima are 80,827, 10,467, 3,431 and 2,727. The mean reader cost of Dense stays at 1,499 and 1,401 tokens because its construction uses embeddings. At $N=100$, C also requires at least 34,083 and 36,348 embedding tokens per question, respectively. We keep those BGE counts separate. Missing historical usage prevents an exact lifetime estimate for the graph. The budget test concerns the ready indexes alone.
+
+\section{Limitations}
+
+The planned test concerns the value of a decision before retrieval. It cannot isolate the effect of adding a graph edge. The branches differ in retrieval, evidence filtering and token use. In particular, the graph filter can consume tokens even on questions for which the final answer is unchanged. Graph construction used more than one extraction setup. Its saved outcomes constrain what we can attribute to a single model version.
+
+Shared evidence limits the independence of the folds. In the outer folds, 161 MuSiQue questions and two HotpotQA questions share at least one supporting passage with their respective training folds. Including indirect links brings these counts to 162 and two. The component intervals retain such links within a resampling unit, but the feature and threshold choices still reflect prior development. Underlying sources can recur even when question strings differ. Precision within these two datasets says little about variation across a wider population of corpora.
+
+System development drew on all 600 pairs. Thresholds can exceed their intended budget on held-out questions, and neither a macro saving nor a single favorable contrast provides a guarantee on new traffic. A new evaluation would have to settle the question list, prior exposure, cost ceiling and stopping rules before outcomes were accessed. No independent evaluation has taken place. Even the separate pool of candidates with full index coverage still requires a complete history check and approval.
+
+\section{Reproducibility}
+
+The archived fits used Python 3.12.6, NumPy 2.2.6 and scikit-learn 1.7.2. The public summaries include routing shares, fold settings and paired intervals. The README lists the table sources and figure checksums. An offline reader can inspect the operating points, recalculate the matched mixture from the two branch means and compare the published intervals with the stated thresholds. Random mixtures are analytical expectations. No additional question sampling or model calls were used in preparing this draft.
+
+Recomputing the routing intervals requires the saved paired costs, support annotations and per-question decisions. Those inputs remain private. Access is subject to separate authorization. Our findings concern the archived development evaluation, and the ablation and transfer results remain provisional pending review.
+
+Generative AI assisted with drafting, code and consistency checks. The author still needs to review the manuscript and the final disclosure before submission.
+
+\section{Conclusion}
+
+Predicting the signed answer gain helped choose questions on MuSiQue and hurt performance on HotpotQA relative to the Dense error target. The equally weighted estimate leaves room for a loss or a gain larger than one point. The policy also misses the joint quality and expenditure requirement. An important next question is whether a rule fixed in advance can beat a random mixture at the same expected cost on previously unused questions while respecting the spending limit. The present evidence leaves that question open.
+
+\bibliographystyle{compling}
+\bibliography{routing}
+\end{document}
