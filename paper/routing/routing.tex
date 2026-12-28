@@ -3,7 +3,7 @@
 \jyear{2026}
 \jinfo{Working paper, December 2026}
 \dochead{Short Paper}
-\renewcommand{\footmark}{Research draft, 27 December 2026}
+\renewcommand{\footmark}{Research draft, 28 December 2026}
 \runningtitle{Routing to Graph RAG}
 \runningauthor{Working draft}
 \hypersetup{hidelinks}
@@ -31,19 +31,21 @@ The available questions informed system development. We therefore estimate perfo
 
 \section{Related Work}
 
-HippoRAG~2 combines graph structure with passage retrieval to support multi-step reasoning \citep{hippo}. Choosing evidence also consumes tokens. \citet{r2} route queries between retrieval systems and may rewrite uncertain queries. Their supervision uses the ranks of supporting documents. We use the change in passage recall at a fixed depth as a simpler retrieval-oriented target and keep the query unchanged.
+HippoRAG~2 combines graph structure with passage retrieval for multi-step reasoning \citep{hippo}. Selecting evidence consumes tokens. R\textsuperscript{2}Adapter \citep{r2} routes queries between retrievers and may rewrite uncertain queries. It derives binary suitability labels from supporting document ranks. Our retrieval target is the signed change in Recall@5 for the unchanged query.
 
-\citet{ea} use disagreement in answer correctness to construct training examples for adaptive graph retrieval. We test a restricted adaptation of that idea by retaining only training rows on which exact match differs. We compare signed F1 regression on this subset with the same regression on all pairs. A further control uses logistic classification on the disagreement subset. The change to classification affects both the response variable and the estimator. We make no claim to reproduce their full architecture or their fusion strategy.
+EA-GraphRAG \citep{ea} learns from disagreement in answer correctness. Our control filters training pairs by exact match (EM) disagreement and omits fusion. We first restrict the training sample for F1 regression, then predict a graph EM win by logistic regression. This second step changes both the label and the estimator.
 
-Other systems route repeatedly during reasoning \citep{route} or jointly choose graph retrieval methods and generators \citep{router}. Our setting fixes both retrieval systems and the reader. The narrower decision makes it possible to identify changes in quality and cost due to the choice of training target under a common procedure. We compare only systems evaluated on the same saved answers.
+Other systems route repeatedly \citep{route} or jointly choose graph retrieval methods and generators \citep{router}. Our contribution is a comparison of three targets on common pairs with both branches and the reader fixed.
 
 \section{Paired data and cost}
 
 \subsection{From full samples to development folds}
 
-We use MuSiQue \citep{musique} and HotpotQA \citep{hotpot}, with a fixed corpus of 5,500 passages per dataset. A previous evaluation recorded outcomes on 500 questions per dataset. On those descriptive samples, the mean F1 of Dense and HippoRAG~2 was 44.93 and 53.55 percent on MuSiQue, and 72.03 and 77.70 percent on HotpotQA. HippoRAG~2 completed 498 of the 500 HotpotQA questions. Both failures remain in the denominator with zero answer scores. The corresponding query costs were about 1,505 and 4,680 language model tokens on MuSiQue and 1,398 and 4,533 on HotpotQA. The larger samples motivate the routing question. Their overlap with development precludes using them as an independent test.
+The initial comparison used 500 questions each from MuSiQue \citep{musique} and HotpotQA \citep{hotpot}, with 5,500 passages per corpus. Mean Dense and graph F1 scores were 44.93 and 53.55 percent on MuSiQue, 72.03 and 77.70 on HotpotQA. Both graph failures on HotpotQA count as zero. We report paired 95\% intervals from 1,000 bootstrap replicates here and 10,000 in the development analysis.
 
-The routing study uses only the first 300 designated development questions in the frozen order for each dataset. Both methods contributed one recorded outcome for each question. Of the two HotpotQA graph failures, only the reader length failure enters development. The filtering failure is outside these 300 pairs. We retain its measured cost and assign zero exact match (EM) and F1, keeping all 300 questions. Prior exposure rules out the remaining historical partitions as fresh tests. Table~\ref{tab:opportunity} shows why correctness and improvement lead to different labels.
+On MuSiQue the graph gain of 8.61 points $[5.24,11.98]$ cleared the five-point target, but query cost rose by $4{,}679.668/1{,}504.512=3.11$ times against a limit of three. On HotpotQA even the lower bound of the gain, 5.67 points $[3.37,8.28]$, exceeded the predicted two-point ceiling. Even the lower bound on graph LLM tokens per exact answer exceeded Dense for every positive query volume on both datasets under the E4 cost model. With no break-even point, these descriptive samples did not support our first hypothesis. This motivated testing selective graph use in E6 and E7. The samples overlap development.
+
+We use the first 300 designated pairs in frozen order per dataset. Only the HotpotQA reader length failure enters development. It retains its measured cost and scores zero on EM and F1. Prior exposure precludes a fresh test on the other historical partitions. Table~\ref{tab:opportunity} contrasts correctness with improvement.
 
 \begin{table}[tb]
 \caption{Opportunities for switching on the 300 paired development questions in each dataset. The first three rows partition the questions. Later rows may overlap.}
@@ -171,7 +173,7 @@ $G(C)-G(A)$ & $0.22$ & $[-1.68,2.09]$ & $[-1.81,2.12]$\\
 \end{tabular}
 \end{table}
 
-The macro intervals for $Q$ and $T$ both cross zero. The joint requirement remains unconfirmed. The intervals for both selection gains include zero and one percentage point. On MuSiQue the matched-cost gain is 3.13 points $[0.86,5.41]$. Its lower bound misses the one-point requirement. HotpotQA shows a loss of 2.58 points $[-4.06,-1.18]$ at equal cost. These are descriptive contrasts after the joint test failed.
+The macro intervals for $Q$ and $T$ both cross zero. Our second hypothesis, the joint 95/60 requirement, remains unconfirmed. The intervals for both selection gains include zero and one percentage point. On MuSiQue the matched-cost gain is 3.13 points $[0.86,5.41]$. Its lower bound misses the one-point requirement. HotpotQA shows a loss of 2.58 points $[-4.06,-1.18]$ at equal cost. These are descriptive contrasts after the joint test failed.
 
 
 C keeps 94.9942\% of the graph's total F1 on MuSiQue. Relative to the improvement available above Dense, it keeps only 73.19\%. On HotpotQA these figures are 91.05\% and 4.51\%. A high Dense score makes the first ratio less sensitive to missed gains. The protocol uses the first definition through the additive margin $Q$.
@@ -182,20 +184,22 @@ On MuSiQue, the cascade sends 20.67\% of questions to the graph. A direct random
 
 For C on HotpotQA, the cost-matched random router uses the graph on 39.72\% of questions in expectation. It achieves 73.86\% F1, compared with 71.28\% for C. A and C each select 119 graph answers, but A spends 2,654.01 tokens and C spends 2,649.28. Equal counts mask a difference in the token lengths of the chosen outcomes. Matching each rule to its own price removes this small spending advantage of C. The resulting difference in gains is $-2.49$ points on HotpotQA and $+2.93$ on MuSiQue. The macro interval in Table~\ref{tab:intervals} crosses zero.
 
+Of 124 graph choices by C on MuSiQue, 32 improved F1 and six lowered it. On HotpotQA the counts were eight and three out of 119. Higher recall without higher F1 occurred on 12 and nine switches respectively, versus 44 and 19 across all pairs. We took the first switch in ID order for each event. On MuSiQue, a partial match became full in the success case. The reverse occurred despite higher recall in the loss case, also the first recall counterexample. On HotpotQA a partial match improved, a full match fell to zero at unchanged recall, and higher recall left two full scores tied. Both branches completed in each illustration.
+
 \subsection{Separating the training sample from the prediction target}
 
-The comparisons below use the saved analysis from pull request 65, still under review. Figure~\ref{fig:contrasts} groups the contrasts by the dataset on which the rule was evaluated. The first two rows use the original nested predictions. They compare C with the error target A and with the random mixture. The next two rows separate two choices that would otherwise change together.
+Figure~\ref{fig:contrasts} uses archived nested predictions and transfer results. Rows three and four separate the effects of restricting the training sample and changing the target with the estimator.
 
 \begin{figure}[tb]
 \centering
 \includegraphics[width=\linewidth]{figures/contrasts.pdf}
-\caption{Paired differences in F1. Each dot compares two rules on the same questions. Lines show 95\% intervals using question IDs or connected support components. The last row compares transferred C with a destination mixture of equal cost. EA is the logistic model on EM disagreements.}
+\caption{Paired F1 differences and 95\% intervals by question or support component. Rule and Base give LLM tokens per question. Over cap shows the rule's excess above 60\% of graph cost. $\Delta$F1 compares rules directly. $G$ compares a rule with its own cost-matched random mixture. EM gaps restrict training only.}
 \label{fig:contrasts}
 \end{figure}
 
 First we retain ridge regression and the signed F1 target but restrict the fitting rows to questions where the two EM scores differ. There are 54 such pairs on MuSiQue and 39 on HotpotQA before folding. Only the rows used for fitting are filtered. Validation and evaluation keep all questions. On MuSiQue the restriction lowers F1 by 3.05 points, with an ID interval of $[-5.62,-0.62]$. On HotpotQA the change is $+1.77$ points $[-0.21,3.89]$. Restricting the rows removes partial-answer differences as well as ties. A smaller sample and a different mix of examples both contribute to this comparison.
 
-Second, on those same disagreements we predict a graph EM win by logistic regression. The change from the restricted regression is $-0.39$ points on MuSiQue and $+1.57$ on HotpotQA. This contrast changes the label and the estimator together. To isolate the estimator more closely, we can keep the Dense EM error label and all rows. Replacing ridge A with logistic A then changes F1 by $-1.43$ and $-0.11$ points, respectively. None of these secondary comparisons can replace the primary test.
+Second, predicting a graph EM win with logistic regression (EA) changes both label and estimator. Relative to restricted C, F1 changes by $-0.39$ points on MuSiQue and $+1.57$ on HotpotQA ($95\%$ ID interval $[-0.94,4.12]$). On HotpotQA the cost rises from 2,618.24 to 3,375.06 LLM tokens per question, an extra 756.82. EA spends 74.26\% of graph cost, exceeding the 2,726.80 cap by 648.27 before rounding. Against each rule's own random mixture, $\Delta G=G(\mathrm{EA})-G(\mathrm{restricted\ C})=-0.19$ points. The raw gain does not establish better selection at equal cost. Changing only the estimator for A to logistic regression gives $-1.43$ and $-0.11$ points, respectively.
 
 \subsection{Moving the trained rule across datasets}
 
