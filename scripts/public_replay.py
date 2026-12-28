@@ -145,7 +145,9 @@ def main():
     parser.add_argument("--transfer", action="store_true", help="also require PR #65")
     args = parser.parse_args()
     out = args.out.resolve()
-    if out.is_relative_to(ROOT):
+    if out.is_relative_to(ROOT) or any(
+        parent.exists() and parent.samefile(ROOT) for parent in out.parents
+    ):
         parser.error("choose a new directory outside the checkout")
     reports = inputs()
     print(f"SHA-256 current: {len(CURRENT)}/{len(CURRENT)}")

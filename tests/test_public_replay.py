@@ -30,6 +30,29 @@ def test_tables_offline(tmp_path, monkeypatch, capsys):
         replay.main()
 
 
+def test_checkout_alias_before_mkdir(tmp_path, monkeypatch):
+    root = tmp_path / "case66"
+    root.mkdir()
+    alias = tmp_path / "CASE66"
+    if not alias.exists():
+        # Exercise physical identity on case-sensitive CI as well.
+        alias.mkdir()
+        samefile = Path.samefile
+        monkeypatch.setattr(
+            Path,
+            "samefile",
+            lambda path, other: (path == alias and other == root)
+            or samefile(path, other),
+        )
+    monkeypatch.setattr(replay, "ROOT", root)
+    monkeypatch.setattr(
+        sys, "argv", ["replay", "--tables-only", "--out", str(alias / "probe55")]
+    )
+    with pytest.raises(SystemExit, match="2"):
+        replay.main()
+    assert not list(root.iterdir()) and not list(alias.iterdir())
+
+
 def test_manifest_rejects_missing_and_changed_inputs(tmp_path, monkeypatch):
     monkeypatch.setattr(replay, "SUMMARY", tmp_path)
     pins = {"current": dict.fromkeys(replay.CURRENT, "0" * 64)}
