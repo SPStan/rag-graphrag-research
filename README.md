@@ -2,6 +2,8 @@
 
 [Итог вехи E1–E5, команды пересчёта и сценарий защиты](docs/MILESTONE_REPORT.md).
 
+[Слайды защиты в PDF](docs/demo/routing.pdf) · [PowerPoint](docs/demo/routing.pptx) · [Автономное демо E7 и проверка результатов](docs/demo/README.md)
+
 Сравниваем dense RAG, HippoRAG 2, RAPTOR и LightRAG по качеству ответов и расходу токенов, затем проверяем маршрутизацию между RAG и графом.
 
 [Один сигнал ошибки Dense: протокол и результат](docs/DENSE_ERROR_SIGNAL.md)
