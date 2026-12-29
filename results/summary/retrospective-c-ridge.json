@@ -1,0 +1,162 @@
+{
+  "datasets": {
+    "hotpotqa": {
+      "C_Ridge": {
+        "attempted_failed": 0,
+        "completed": 300,
+        "dense": 181,
+        "graph": 119,
+        "mean": {
+          "bge": 24.44,
+          "em": 0.5966666666666667,
+          "f1": 0.7127947843982329,
+          "llm": 2649.28,
+          "recall": 0.8883333333333333
+        },
+        "missing": 0,
+        "switches": {
+          "equal_f1": 108,
+          "higher_f1": 8,
+          "higher_recall_without_higher_f1": 9,
+          "lower_f1": 3
+        },
+        "tokens_by_operation": {
+          "filter": 369420,
+          "query_embedding": 7332,
+          "reader": 425364
+        }
+      },
+      "branches": {
+        "dense": {
+          "attempted_failed": 0,
+          "completed": 300,
+          "distinct_runs": 2,
+          "missing": 0,
+          "planned": 300,
+          "runs_sha256": "6920406baf731be56b86ff1fa0c6b9ac3f4570a99b8a8eaa630947bae252590b",
+          "tokens_by_operation": {
+            "query_embedding": 7332,
+            "reader": 420185
+          }
+        },
+        "hippo": {
+          "attempted_failed": 1,
+          "completed": 299,
+          "distinct_runs": 2,
+          "missing": 0,
+          "planned": 300,
+          "runs_sha256": "6920406baf731be56b86ff1fa0c6b9ac3f4570a99b8a8eaa630947bae252590b",
+          "tokens_by_operation": {
+            "filter": 932154,
+            "query_embedding": 7332,
+            "reader": 431245
+          }
+        }
+      },
+      "evaluation": {
+        "evaluation_sha256": "a129ac2951c7c177c6548e4de17ab3a9dffa6b82048e6f1602b1a24096f578a4",
+        "run_id": "9e7efc49-895c-42d6-a2d3-5676e2071b6b"
+      },
+      "fold_sha256": "60befe6e913b3c6f60a2e0efed851db04fd1ed9465788b672cc4d56ce937ce9e",
+      "fold_sizes": [
+        60,
+        60,
+        60,
+        60,
+        60
+      ],
+      "missing_signals": 0,
+      "ner_decisions": 300,
+      "nested_50": 1200,
+      "nested_51": 900,
+      "pairs": 300
+    },
+    "musique": {
+      "C_Ridge": {
+        "attempted_failed": 0,
+        "completed": 300,
+        "dense": 176,
+        "graph": 124,
+        "mean": {
+          "bge": 26.453333333333333,
+          "em": 0.39,
+          "f1": 0.5024362460151933,
+          "llm": 2815.33,
+          "recall": 0.6563888888888889
+        },
+        "missing": 0,
+        "switches": {
+          "equal_f1": 86,
+          "higher_f1": 32,
+          "higher_recall_without_higher_f1": 12,
+          "lower_f1": 6
+        },
+        "tokens_by_operation": {
+          "filter": 384592,
+          "query_embedding": 7936,
+          "reader": 460007
+        }
+      },
+      "branches": {
+        "dense": {
+          "attempted_failed": 0,
+          "completed": 300,
+          "distinct_runs": 2,
+          "missing": 0,
+          "planned": 300,
+          "runs_sha256": "d5f580519fa766efa58ea39291f8f21ddc0a9c9402c23b7852817da824ce19b4",
+          "tokens_by_operation": {
+            "query_embedding": 7936,
+            "reader": 449706
+          }
+        },
+        "hippo": {
+          "attempted_failed": 0,
+          "completed": 300,
+          "distinct_runs": 2,
+          "missing": 0,
+          "planned": 300,
+          "runs_sha256": "d5f580519fa766efa58ea39291f8f21ddc0a9c9402c23b7852817da824ce19b4",
+          "tokens_by_operation": {
+            "filter": 930858,
+            "query_embedding": 7936,
+            "reader": 469440
+          }
+        }
+      },
+      "evaluation": {
+        "evaluation_sha256": "d1a2717f145cc55f8593cc5162466e833e24efc6833fa69f2c0507a83f38f67c",
+        "run_id": "ba393849-c977-4c8f-97d7-303fc12955c8"
+      },
+      "fold_sha256": "bc54498018e4c04ba2549fe9b761e6d56270301958f50a4ae790f86654d059c3",
+      "fold_sizes": [
+        60,
+        60,
+        60,
+        60,
+        60
+      ],
+      "missing_signals": 0,
+      "ner_decisions": 300,
+      "nested_50": 1200,
+      "nested_51": 900,
+      "pairs": 300
+    }
+  },
+  "fits": 0,
+  "main": "C_Ridge",
+  "model_requests": 0,
+  "plan_sha256": "fc7d12cac76c51d55abd441c8f954124c17e6fa6f96d61c122ac4ae20af6d459",
+  "python": "3.12.6",
+  "run_id": "retro52-oof-v1",
+  "sample": "retrospective_development",
+  "script_sha256_lf": "76d747265c53839a0808036d6f6bd609bbe0c4381454a6dba2d6fe65908af75a",
+  "study_commit": "a877aa778cc3edd02440fd95253330de78f5a7cb",
+  "versions": {
+    "joblib": "1.5.2",
+    "numpy": "2.2.6",
+    "scikit-learn": "1.7.2",
+    "scipy": "1.15.3",
+    "threadpoolctl": "3.6.0"
+  }
+}
