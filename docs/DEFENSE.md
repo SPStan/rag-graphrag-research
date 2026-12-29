@@ -1,6 +1,6 @@
 # Выбор между Dense RAG и HippoRAG 2
 
-[Слайды](https://github.com/SPStan/rag-graphrag-research/blob/1b0376e46e0ad6704a374234be238c4a9f22aea1/docs/demo/routing.pptx) · [PDF](https://github.com/SPStan/rag-graphrag-research/blob/1b0376e46e0ad6704a374234be238c4a9f22aea1/docs/demo/routing.pdf) · [Препринт](https://github.com/SPStan/rag-graphrag-research/blob/83ad9739244df7e698afb8cdd41ec280ad6be9b7/paper/routing/routing.pdf) · [Демонстрация](https://github.com/SPStan/rag-graphrag-research/blob/1b0376e46e0ad6704a374234be238c4a9f22aea1/docs/demo/index.html) · [Форма репетиции](rehearsal/README.md)
+[Слайды](demo/routing.pptx) · [PDF](demo/routing.pdf) · [Препринт](../paper/routing/routing.pdf) · [Демонстрация](demo/README.md) · [Форма репетиции](rehearsal/README.md)
 
 ## Результат
 
@@ -10,25 +10,27 @@
 
 Общие опорные документы между частями разбиений ограничивают вывод. Независимой проверки на новых вопросах не было. Следующий вопрос — как заранее ограничить расход при смене корпуса и сохранить выигрыш над случайным выбором той же цены?
 
-На слайде 11 сравниваются EA_logit_EM и C_Ridge_EM на HotpotQA. Разница между 74,62% и 73,05% составляет +1,57 п.п. Обе модели обучались только на расхождениях EM.
+На слайде 11 у EA_logit_EM на HotpotQA F1 равен 74,62%, у C_Ridge_EM — 73,05%. Разность +1,57 п.п. имеет парный 95% ДИ от −0,94 до +4,12 п.п. Интервал включает ноль, поэтому преимущество не подтверждено. EA_logit_EM потребовал на 756,82 токена больше на вопрос. Обе модели обучались только на парах с разным EM. [Парные сравнения](../results/summary/e7-transfer-paired.md).
 
-## Версии для сверки
+## Материалы для сверки
+
+Все материалы задач #51–57 доступны в [одной версии master на 69b5404](https://github.com/SPStan/rag-graphrag-research/tree/69b5404804851a0e2a2d155427ff92b7bb912cfb). Ссылки в таблице открывают файлы текущей версии.
 
 | Задача | Сохранённый материал |
 |---|---|
-| База до #65 | [Код и README](https://github.com/SPStan/rag-graphrag-research/tree/8b21161592e512fd6be9aedd8047407c84ca51e3) · [Протокол](ROUTER_PROTOCOL.md) · [E3](../results/summary/e3.md) · [E4](../results/summary/e4-cost.md) |
-| #51 | [Перенос в master 63415b1](https://github.com/SPStan/rag-graphrag-research/blob/63415b1fe323f6e0368d4206371e3e9d89c640c0/results/summary/e7-transfer-paired.md) · [CI](https://github.com/SPStan/rag-graphrag-research/actions/runs/52346504672) |
-| #52 | [Журнал retro52-oof-v1](https://github.com/SPStan/rag-graphrag-research/blob/b53c20ecb50239dfdea86af0c2cc57f900158ee3/docs/RETROSPECTIVE_INPUTS.md) · [Сводка](https://github.com/SPStan/rag-graphrag-research/blob/b53c20ecb50239dfdea86af0c2cc57f900158ee3/results/summary/retrospective-c-ridge.json) |
-| #53 | [Проверка четырёх условий](https://github.com/SPStan/rag-graphrag-research/blob/c615f32b87e8bab2320fe0d6ea16d555fef7d386/results/summary/routing-evidence.md) |
-| #54 | [Фактические затраты, рисунки и переключения](https://github.com/SPStan/rag-graphrag-research/blob/a44f4f357702048f89322de3e4d1cf6577e354c7/docs/ROUTING_FIGURES.md) |
-| #55 | [Воспроизведение из чистой копии](https://github.com/SPStan/rag-graphrag-research/blob/69eb3f5ab965050991db856cfc1b67da20a19ae6/docs/PUBLIC_REPLAY.md) |
-| #56 | [Исходники и проверка статьи](https://github.com/SPStan/rag-graphrag-research/blob/83ad9739244df7e698afb8cdd41ec280ad6be9b7/paper/routing/README.md) · [Сборка routing56-review3](https://github.com/SPStan/rag-graphrag-research/blob/83ad9739244df7e698afb8cdd41ec280ad6be9b7/paper/routing/BUILD.md) |
-| #57 | [Обновлённые слайды и демо](https://github.com/SPStan/rag-graphrag-research/blob/1b0376e46e0ad6704a374234be238c4a9f22aea1/docs/demo/README.md) · [Суммы файлов](https://github.com/SPStan/rag-graphrag-research/blob/1b0376e46e0ad6704a374234be238c4a9f22aea1/docs/demo/SHA256SUMS) |
+| Сравнение систем | [Протокол](ROUTER_PROTOCOL.md) · [E3](../results/summary/e3.md) · [E4](../results/summary/e4-cost.md) |
+| #51 | [Перенос между наборами](../results/summary/e7-transfer-paired.md) |
+| #52 | [Журнал retro52-oof-v1](RETROSPECTIVE_INPUTS.md) · [Сводка](../results/summary/retrospective-c-ridge.json) |
+| #53 | [Проверка четырёх условий](../results/summary/routing-evidence.md) |
+| #54 | [Фактические затраты, рисунки и переключения](ROUTING_FIGURES.md) |
+| #55 | [Воспроизведение из чистой копии](PUBLIC_REPLAY.md) |
+| #56 | [Исходники и проверка статьи](../paper/routing/README.md) · [Сборка](../paper/routing/BUILD.md) |
+| #57 | [Слайды и демо](demo/README.md) · [Суммы файлов](demo/SHA256SUMS) |
 | #58 | [Порядок репетиции](rehearsal/README.md) |
 
-## Контрольная сборка 28 декабря 2026 года
+## Проверка из корня репозитория
 
-Временная сборка review58-v1 объединяет опубликованные файлы задач #51–57 без слияния веток. Для проверки возьмите исходники #51, добавьте файлы соответствующих задач из указанных версий по их путям. Команды для среды воспроизведения из #55 выполняются из корня в новые каталоги.
+Используйте [окружение воспроизведения](PUBLIC_REPLAY.md). Для каждого запуска укажите новые пути вне клона.
 
 ```sh
 python -B -m scripts.public_replay --transfer --out ../audit58
@@ -36,11 +38,15 @@ python -B -m scripts.routing_evidence --study results/summary > ../summary58.md
 cmp ../summary58.md results/summary/routing-evidence.md
 python -B -m scripts.routing_figures --study results/summary --from-reports --out ../plots58
 cmp ../plots58/costs.csv results/summary/routing54/costs.csv
+for name in frontier contrasts lifetime; do
+  cmp "../plots58/$name.png" "results/summary/routing54/$name.png"
+  cmp "../plots58/$name.pdf" "paper/routing/figures/$name.pdf"
+done
 (cd paper/routing && shasum -a 256 -c SHA256SUMS)
 (cd docs/demo && shasum -a 256 -c SHA256SUMS)
 ```
 
-Совпали 9/9 SHA базы и 3/3 SHA переноса. Для E7 получена публичная часть таблицы до расчёта общей опоры. Для самого пересечения нужны приватные входы. Таблица #53, 130 строк CSV #54, три PNG и три PDF графиков совпали побайтно. Проверены шесть сумм статьи и три суммы демо. В совмещённой копии прошли 39 тестов воспроизведения, ретроспективы, стоимости, сравнения, графиков и демо.
+Совпали 9/9 SHA базы и 3/3 SHA переноса. Для E7 получена публичная часть таблицы до расчёта общей опоры. Для самого пересечения нужны приватные входы. Таблица #53, 130 строк CSV #54, три PNG и три PDF графиков совпали побайтно. Проверены шесть сумм статьи и три суммы демо. При предыдущей проверке 28 декабря 2026 года во временной сборке review58-v1 прошли 39 тестов воспроизведения, ретроспективы, стоимости, сравнения, графиков и демо.
 
 ## Подготовка к выступлению
 
