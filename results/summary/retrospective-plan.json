@@ -1,0 +1,53 @@
+{
+  "fit_allowed": false,
+  "inner": 4,
+  "inputs": {
+    "hotpotqa": {
+      "decision_sha256": "e69da342b255e096ce56aecc8a60572a9eb001f20c4018745f431d6761b409cd",
+      "evaluation_sha256": "a129ac2951c7c177c6548e4de17ab3a9dffa6b82048e6f1602b1a24096f578a4",
+      "fold_sha256": "60befe6e913b3c6f60a2e0efed851db04fd1ed9465788b672cc4d56ce937ce9e",
+      "pairs_sha256": "d66cc9c320eebfb0e0fae4948e0ecce165ed77f463631e9c4f2bb98d2a2ad0c5",
+      "run_id": "9e7efc49-895c-42d6-a2d3-5676e2071b6b",
+      "split_sha256": "197d0b06a78a799869538b012c3e01da7fb46b9d8c04815d1f5dd68fc7ffcb56",
+      "thresholds": [
+        0.08533476786147288,
+        0.12134815011186373,
+        0.11659027058156073,
+        0.07922483929689664,
+        0.08580475984368569
+      ]
+    },
+    "musique": {
+      "decision_sha256": "33fd6a1bb450330a54ef77b21eec2dd5bf7f9f43080091fc50b2108ef9f80960",
+      "evaluation_sha256": "d1a2717f145cc55f8593cc5162466e833e24efc6833fa69f2c0507a83f38f67c",
+      "fold_sha256": "bc54498018e4c04ba2549fe9b761e6d56270301958f50a4ae790f86654d059c3",
+      "pairs_sha256": "461b8e745788a0d0269c5d44c84a35ba52766456ff0f55561d7a11545837e15e",
+      "run_id": "ba393849-c977-4c8f-97d7-303fc12955c8",
+      "split_sha256": "4a89a6215282ce8c51a6704b6153f9df404c0ae645286d88eab5f531fb65d64b",
+      "thresholds": [
+        0.10737655000055377,
+        0.17586747533262526,
+        0.1237374813294663,
+        0.12398456520346103,
+        0.11173156249718404
+      ]
+    }
+  },
+  "main": "C_Ridge",
+  "model_calls_allowed": 0,
+  "n_per_dataset": 300,
+  "outer": 5,
+  "run_id": "retro52-oof-v1",
+  "sample": "signal_tuning_ids",
+  "seed": 42,
+  "sha256": {
+    "e6-cascade.json": "06f909ec4d4fd05d5cbbe1fd2bcda4be6609d0a6aa20ca904562b83d0d08f9f8",
+    "e6-ner.json": "6f70bb1c09b270833adf71d613a4e0654c9dc559f0223346c898d8fd122e0d70",
+    "e7-ablation-plan.json": "4adcd0f08ba27fcb575e8999f5a235e5a0d9fd62919d77b08ad065d11bacd53d",
+    "e7-replay-pins.json": "864fc8cf4f42bdf64d3712362a3d3422d145f7eb48686cef0d80add8388c8810",
+    "e7-study-lock.json": "ed9ea5baef48c8514aa63ad5e2b9f4735848de1e499c0e7deeb80a608f597ef4",
+    "e7-targets.json": "7c5c8e0754c16a038e12e2751e6db186a3d7d68b21165bb1615e288bfa9de358"
+  },
+  "snapshot_sha256": "058f4399e1685bc82753b5f4875cb194f4e819c450cc1878481e5c21c8f14023",
+  "study_commit": "a877aa778cc3edd02440fd95253330de78f5a7cb"
+}
