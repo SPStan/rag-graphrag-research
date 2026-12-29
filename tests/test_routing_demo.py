@@ -9,30 +9,35 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def transfer_controls():
+def check_transfers(data):
     # Destination keys in the demo. Public PR #65, frozen at 8571234.
     pin = "d186e977b732ffcaa0c97e7fe02632dcc061b41f0e74a3626d74bb988fb8bd92"
     expected = {
         "hotpotqa": ("musique-to-hotpotqa", 0.16768479474840717, 142, [-2.17, 1.07]),
         "musique": ("hotpotqa-to-musique", 0.28323404749977427, 81, [-3.25, 0.63]),
     }
-    for root in (ROOT, ROOT.parent / "pr65"):
-        path = root / "results/summary/e7-transfer-paired.json"
-        if not path.exists():
-            continue
-        raw = path.read_bytes()
-        assert hashlib.sha256(raw).hexdigest() == pin
-        sections = json.loads(raw)["sections"]
-        for target, (direction, threshold, count, ci) in expected.items():
-            assert direction.endswith("-to-" + target)
-            section = sections[direction]
-            arm = section["point"]["C_Ridge"]
-            assert section["settings"]["C_Ridge"]["threshold"] == threshold
-            assert arm["n"] == 300 and arm["share"] == count / 300
-            interval = section["intervals"]["questions"]["C_Ridge"]["G"]
-            assert interval["invalid"] == 0
-            assert [round(100 * bound, 2) for bound in interval["ci95"]] == ci
-    return expected
+    raw = (ROOT / "results/summary/e7-transfer-paired.json").read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == pin
+    sections = json.loads(raw)["sections"]
+    for target, (direction, threshold, count, ci) in expected.items():
+        assert direction.endswith("-to-" + target)
+        section = sections[direction]
+        arm = section["point"]["C_Ridge"]
+        actual = data[target]["transfer"]
+        assert (
+            actual["threshold"]
+            == section["settings"]["C_Ridge"]["threshold"]
+            == threshold
+        )
+        assert arm["n"] == 300
+        assert actual["share"] == arm["share"] == count / 300
+        interval = section["intervals"]["questions"]["C_Ridge"]["G"]
+        assert interval["invalid"] == 0
+        assert actual["ci"] == [round(100 * v, 2) for v in interval["ci95"]] == ci
+        assert actual["f"] == pytest.approx(arm["policy"]["f1"], abs=1e-12)
+        assert actual["c"] == pytest.approx(arm["policy"]["llm"], abs=1e-12)
+        assert actual["random"] == pytest.approx(arm["random_at_cost"], abs=1e-12)
+        assert actual["g"] == pytest.approx(arm["G"], abs=1e-12)
 
 
 def test_demo_prices_and_saved_outcomes():
@@ -44,14 +49,10 @@ def test_demo_prices_and_saved_outcomes():
     assert set(data) == {"musique", "hotpotqa"}
     assert "connect-src 'none'" in page
     assert "синтетические числа" in page
-    controls = transfer_controls()
+    check_transfers(data)
     assert "const from=ds==='musique'?'HotpotQA':'MuSiQue';" in page
     assert "'Перенос '+from+' → '+names[ds]" in page
     for name, row in data.items():
-        _, threshold, count, ci = controls[name]
-        assert row["transfer"]["threshold"] == threshold
-        assert row["transfer"]["share"] == count / 300
-        assert row["transfer"]["ci"] == ci
         result = source["datasets"][name]
         point = result["point"]
         for key, field in (

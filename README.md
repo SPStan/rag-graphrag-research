@@ -2,7 +2,7 @@
 
 [Итог вехи E1–E5, команды пересчёта и сценарий защиты](docs/MILESTONE_REPORT.md).
 
-[Демонстрация E7 за две минуты](docs/demo/README.md) работает без сети. Откройте `docs/demo/index.html` локально в браузере.
+[Слайды защиты в PDF](docs/demo/routing.pdf) · [PowerPoint](docs/demo/routing.pptx) · [Автономное демо E7 и проверка результатов](docs/demo/README.md)
 
 Сравниваем dense RAG, HippoRAG 2, RAPTOR и LightRAG по качеству ответов и расходу токенов, затем проверяем маршрутизацию между RAG и графом.
 
