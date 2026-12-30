@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Репетиция защиты НИР</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#162f3c;--sea:#006c61;--dim:#476071;--line:#d2dfdf;--paper:#f3f6f5;--bad:#a8391c;--mist:#e2f4ec}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.48 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+header{background:var(--ink);color:white}
+.wrap{max-width:1080px;margin:auto;padding:0 28px}
+header .wrap,nav,.row,.select,.stat{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header .wrap,.row,.stat{justify-content:space-between}
+header .wrap{padding-block:16px}
+.logo{display:flex;align-items:center;gap:12px;font-weight:650;letter-spacing:.02em}
+.icon{width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 32% 50%,#a3f4d6 0 3px,transparent 4px),radial-gradient(circle at 70% 33%,white 0 3px,transparent 4px),radial-gradient(circle at 70% 67%,white 0 3px,transparent 4px),linear-gradient(26deg,transparent 43%,#80cfba 44% 47%,transparent 48%) center/48% 45% no-repeat,linear-gradient(-26deg,transparent 53%,#80cfba 54% 57%,transparent 58%) center/48% 45% no-repeat;background-color:#335364}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);border-radius:9px;padding:9px 15px;background:white;font-weight:600;font-size:14px}
+button:hover{border-color:var(--sea);background:var(--mist);color:var(--ink)}
+button:focus-visible,summary:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid #db9013;outline-offset:3px}
+button:disabled{cursor:default;opacity:.52}
+nav button{color:#d6e7eb;background:none;border-color:transparent}
+nav button[aria-pressed=true]{background:#f5fffc;color:var(--ink)}
+.primary,.select button[aria-pressed=true]{background:var(--sea);color:white;border-color:var(--sea)}
+.primary:hover{background:#00564d;color:white}
+main.wrap{padding-block:30px 42px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(27px,3.6vw,41px);line-height:1.13;letter-spacing:-.035em;margin:4px 0 12px}
+h2{font-size:21px;line-height:1.28;letter-spacing:-.02em}
+h3{font-size:17px}
+.sub{color:var(--dim);max-width:82ch}
+small,.hint,footer{font-size:14px;color:var(--dim)}
+.tag{font-size:12px;font-weight:750;text-transform:uppercase;letter-spacing:.12em;color:var(--sea)}
+.panel,details{background:white;border:1px solid var(--line);border-radius:16px;padding:21px 24px;margin-top:17px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid>*{min-width:0}
+.control{margin:22px 0 0;gap:14px}
+.select{gap:4px}
+.select button{padding:8px 13px}
+b,output,.num,.stat,strong{font-variant-numeric:tabular-nums}
+.num{font-size:clamp(28px,3vw,38px);letter-spacing:-.04em;line-height:1.25;font-weight:650}
+.rule{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
+.stat{font-size:15px;margin-top:12px}
+.ok{color:var(--sea)}
+.bad{color:var(--bad)}
+.rail{position:relative;height:13px;border-radius:3px;background:#e7eeef;margin:14px 0 10px}
+.fill{display:block;background:var(--sea);height:100%;border-radius:3px}
+.fill.warn{background:#c36740}
+.tick{position:absolute;top:-5px;bottom:-5px;width:2px;background:var(--ink)}
+.big{font-size:22px;line-height:1.32;font-weight:600;letter-spacing:-.02em}
+.dark{background:var(--ink);color:white;border:0}
+.dark small,.dark .hint{color:#c6d8de}
+.dark .tag,.dark strong{color:#94f0cd}
+.dark .rule{border-color:#43606b}
+summary{font-weight:650;cursor:pointer}
+details[open] summary{margin-bottom:12px}
+details p+p{margin-top:9px}
+code{font:13px/1.5 ui-monospace,monospace;overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse;font-size:15px;margin:10px 0}
+td,th{text-align:right;font-variant-numeric:tabular-nums;padding:10px 4px;border-bottom:1px solid var(--line)}
+td:first-child,th:first-child{text-align:left}
+th{color:var(--dim);font-size:13px}
+.active{background:var(--mist);color:#04534d}
+.notice{padding:12px 16px;border-radius:10px;background:var(--mist);margin-top:15px}
+footer{margin-top:22px}
+[hidden]{display:none!important}
+.timer{position:sticky;top:8px;z-index:2;box-shadow:0 4px 15px #122e3917}
+#clock{font:600 clamp(30px,4vw,42px)/1.1 ui-monospace,monospace;letter-spacing:-.05em}
+.timer button{border:0;color:var(--ink)}
+.timer .primary{background:#9bf0cd;color:#183846}
+label{display:block;font-size:15px;font-weight:550;margin-top:13px}
+textarea,input[type=text]{display:block;resize:vertical;width:100%;padding:10px;margin-top:6px;background:#fafcfb;border:1px solid #b0c2c5;border-radius:8px;font-size:15px;font-weight:400}
+input[type=checkbox]{accent-color:var(--sea);width:17px;height:17px;vertical-align:middle;margin:0 7px 0 0}
+.qa details{padding:10px 14px;border-radius:9px;font-size:15px;margin-top:9px}
+.qa summary{color:var(--sea)}
+.qa article+article{margin-top:22px}
+.qa article>label{font-size:17px}
+.qa textarea{min-height:56px}
+@media(max-width:750px){.grid{grid-template-columns:1fr;gap:0}.wrap{padding-inline:15px}.panel,details{padding:16px}.select,nav{flex-wrap:wrap;gap:5px}nav button,.select button{font-size:13px;padding:8px 9px}.timer{top:0}header .wrap{padding-block:12px}.stat{gap:5px}.big{font-size:19px}main.wrap{padding-top:21px}td,th{font-size:13px}}
+@media print{header,button,.timer{display:none}.panel,details{break-inside:avoid}*{color:black!important}}
+</style>
+<header><div class="wrap">
+<div class="logo"><span class="icon" aria-hidden="true"></span>НИР · RAG и GraphRAG</div>
+</div></header>
+<main class="wrap">
+<section id="practice">
+<p class="tag">Самопроверка · #58</p>
+<h1>Репетиция защиты</h1>
+<p class="sub">Запустите таймер, выступите со слайдами и нажмите «К вопросам». Затем ответьте вслух без подсказок. Отмечайте только пройденные вопросы.</p>
+<p class="hint">5 минут на доклад и 5 минут на вопросы. Скачиваются все поля, включая черновики и пути без галочек. Галочка показывает статус проверки. Перед публикацией просмотрите весь файл.</p>
+<div class="panel dark timer row"><div><div id="clock">00:00:00</div><small id="state">Таймер готов</small></div>
+<div class="select"><button class="primary" id="start">Начать</button><button id="split" disabled>К вопросам</button><button id="save" disabled style="color:var(--ink)">Завершить и скачать .md</button></div></div>
+<div class="panel qa"><div class="row"><h2>Вопросы комиссии</h2><span id="count" class="hint"></span></div><div id="questions"></div></div>
+<div class="grid">
+<div class="panel"><h2>Проверка материалов</h2><p class="hint">Откройте материалы самостоятельно, затем отметьте доступность.</p><div id="links"></div>
+<label>Версии PDF, кода и отчёта <input type="text" id="versions" placeholder="Ревизия, дата, совпадения или расхождения"></label>
+<label><input type="checkbox" id="agree">Сверены версии и числа</label></div>
+<div class="panel"><h2>После выступления</h2>
+<label>Замечания<textarea id="notes" rows="2"></textarea></label>
+<label>Исправления<textarea id="fix" rows="2"></textarea></label>
+<label>Ограничения и следующий вопрос<textarea id="next" rows="2"></textarea></label>
+<label>Фактические часы работы над НИР<input id="hours" type="text" placeholder="Заполните по учёту времени"></label></div></div>
+<p class="hint" id="feedback" role="status" style="margin-top:15px">Данные живут во вкладке до перезагрузки. Кнопка завершения остановит отсчёт и скачает Markdown со всеми вопросами и записями независимо от галочек. Время пауз исключается.</p>
+</section>
+<footer>Локальный протокол · Записи остаются в браузере до скачивания</footer>
+</main>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const fmt=(v,d=2)=>v.toLocaleString('ru-RU',{minimumFractionDigits:d,maximumFractionDigits:d});
+const qa=[
+ ['Почему ошибка Dense не гарантирует пользу графа?', 'Обе ветки могут ошибиться. Даже при частично верном ответе Dense граф способен потерять F1. Цель C измеряет разность F1 графа и Dense на одной паре, включая нули и ухудшения.'],
+ ['Зачем случайная смесь равной цены?', 'Чаще выбирая дорогую ветку, можно увеличить средний F1 без полезного отбора. Сопоставляем со смесью с тем же ожидаемым расходом. G показывает разницу в процентных пунктах при этом расходе.'],
+ ['Что ограничивает перенос?', 'Для C_Ridge во вложенной проверке G равен +3,13 п.п. на MuSiQue и −2,58 на HotpotQA. При переносе фиксируем модель и порог источника. MuSiQue → HotpotQA даёт −0,56 п.п. при расходе 63,55% от Hippo при лимите 60%. HotpotQA → MuSiQue даёт −1,28 п.п. В обоих направлениях переноса парные 95% интервалы G по ID включают ноль. Источник — PR #65, a877aa7 (дерево 8571234), docs/E7_ABLATION.md, строки 16–29.'],
+ ['Что известно в момент решения?', 'Только текст вопроса. Словарь и IDF формируются внутри обучения. Регрессия прогнозирует ΔF1. Строго выше порога выбирается граф. Обе стоимости и эталон используются для последующего анализа.'],
+ ['Почему 95% F1 графа и 95% прироста — разные условия?', 'Доля полного качества равна F1 правила / F1 графа. Доля прироста вычитает F1 Dense из числителя и знаменателя. Например, при близком к графу Dense легко удержать большую долю качества даже без полезного отбора.'],
+ ['Каков результат исследования и что ещё нужно проверить?', 'Вложенная проверка даёт разный знак G на двух наборах. Преимущество переноса над смесью той же цены не подтверждено. В #52 согласована и выполнена только ретроспектива на 300 + 300 парах с фиксированным C_Ridge. Независимая проверка требует отдельного согласования и полной сверки истории.']
+];
+const materials=['Репозиторий и код','Препринт в PDF','Слайды и PDF','Автономная демонстрация','Протокол и решения','Таблицы и рисунки'];
+el('questions').innerHTML=qa.map(([q,a],i)=>`<article><label><input type="checkbox" id="q${i}">${q}</label><label>Свой ответ<textarea id="a${i}" rows="2"></textarea></label><details><summary>Сверить ответ</summary><p>${a}</p></details></article>`).join('');
+el('links').innerHTML=materials.map((m,i)=>`<label><input type="checkbox" id="l${i}">${m}</label><input type="text" aria-label="Ссылка или путь — ${m}" id="u${i}" placeholder="Ссылка или локальный путь">`).join('');
+el('questions').onchange=()=>el('count').textContent='Пройдено '+qa.filter((_,i)=>el('q'+i).checked).length+' из '+qa.length;
+el('questions').onchange();
+let since=null,elapsed=0,first=null,finished=null,talk=null;
+const active=()=>elapsed+(since===null?0:performance.now()-since);
+const phaseTime=ms=>duration(ms)+(ms>300000?' (лимит превышен)':'');
+el('split').onclick=()=>{
+ if(first===null||talk!==null||finished)return;
+ talk=active();
+ el('split').disabled=true;
+ tick();
+};
+function duration(ms){
+ const n=Math.floor(ms/1000);
+ return [Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(v=>String(v).padStart(2,'0')).join(':');
+}
+function tick(){
+ const total=active();
+ const time=duration(total);
+ if(first!==null&&!finished){
+  el('state').textContent=(since===null?'Пауза · ':'')+(talk===null
+   ? 'Доклад '+phaseTime(total)
+   : 'Доклад '+phaseTime(talk)+' · вопросы '+phaseTime(total-talk));
+ }
+ if(el('clock').textContent!==time)el('clock').textContent=time;
+}
+function pause(){
+ if(since!==null){elapsed+=performance.now()-since;since=null;}
+ tick();
+ el('start').textContent='Продолжить';
+
+}
+el('start').onclick=()=>{
+ if(since!==null){pause();return}
+ if(first===null)first=new Date();
+ since=performance.now();
+ el('save').disabled=false;
+ el('split').disabled=talk!==null;
+ el('state').textContent='Идёт отсчёт';
+ el('start').textContent='Пауза';
+ tick();
+};
+setInterval(tick,200);
+const value=id=>el(id).value.trim()||'Не указано';
+const mark=id=>el(id).checked?'[x]':'[ ]';
+function record(){
+ const lines=['# Самостоятельная репетиция · #58','',
+ 'Начало (UTC) '+first.toISOString(),'','Окончание (UTC) '+finished.toISOString(),'',
+ 'Активное время без пауз '+duration(elapsed)+' ('+fmt(elapsed/1000,3)+' с)','',
+ ...(talk===null?['Разделение доклада и вопросов не отмечено.','']:
+ ['Доклад '+phaseTime(talk),'','Вопросы '+phaseTime(elapsed-talk),'']),
+ '## Вопросы и собственные ответы',''];
+ qa.forEach(([q],i)=>lines.push('- '+mark('q'+i)+' '+q,'','    '+value('a'+i).replaceAll('\n','\n    '),''));
+ lines.push('## Проверка материалов','');
+ materials.forEach((name,i)=>lines.push('- '+mark('l'+i)+' '+name+' · '+value('u'+i)));
+ lines.push('- '+mark('agree')+' Сверены версии и числа','','Версии · '+value('versions'),'');
+ for(const [id,title] of [['notes','Замечания'],['fix','Исправления'],['next','Ограничения и следующий вопрос'],['hours','Фактические часы работы над НИР']])lines.push('## '+title,'',value(id),'');
+ lines.push('Отметки и записи введены вручную. Подсказки в ответы не включены. Время отражает работу таймера.');
+ return lines.join('\n');
+}
+el('save').onclick=()=>{
+ if(first===null)return;
+ if(!finished){
+   pause();finished=new Date();
+   el('state').textContent='Отсчёт завершён';
+   el('start').disabled=true;
+   el('split').disabled=true;
+   el('save').textContent='Скачать ещё раз';
+ }
+ const url=URL.createObjectURL(new Blob([record()],{type:'text/markdown;charset=utf-8'}));
+ const a=document.createElement('a');
+ a.href=url;a.download='rehearsal-'+first.toISOString().replace(/[:.]/g,'-')+'.md';
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+ el('feedback').textContent='Проверьте файл в загрузках. Дополните заметки и скачайте ещё раз при необходимости. Новая репетиция начинается после перезагрузки страницы.';
+};
+</script>
+</html>
